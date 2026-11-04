@@ -17,6 +17,8 @@ class OptionController extends Controller
      */
     public function index(Course $course, Quiz $quiz, Question $question): View
     {
+        $this->authorize('manage', $course);
+
         $options = $question->options()
             ->latest()
             ->get();
@@ -34,6 +36,8 @@ class OptionController extends Controller
      */
     public function create(Course $course, Quiz $quiz, Question $question): View
     {
+        $this->authorize('manage', $course);
+
         return view('options.create', compact(
             'course',
             'quiz',
@@ -46,6 +50,8 @@ class OptionController extends Controller
      */
     public function store(Request $request, Course $course, Quiz $quiz, Question $question): RedirectResponse
     {
+        $this->authorize('manage', $course);
+
         $validated = $request->validate([
             'option' => 'required|string|max:255',
             'is_correct' => 'nullable|boolean',
@@ -78,6 +84,7 @@ class OptionController extends Controller
     public function edit(Course $course, Quiz $quiz, Question $question, Option $option): View
     {
         abort_unless($option->question_id === $question->id, 404);
+        $this->authorize('manage', $course);
 
         return view('options.edit', compact(
             'course',
@@ -90,6 +97,7 @@ class OptionController extends Controller
     public function update(Request $request, Course $course, Quiz $quiz, Question $question, Option $option): RedirectResponse
     {
         abort_unless($option->question_id === $question->id, 404);
+        $this->authorize('manage', $course);
 
         $validated = $request->validate([
             'option' => 'required|string|max:255',
@@ -112,6 +120,7 @@ class OptionController extends Controller
     public function destroy(Course $course, Quiz $quiz, Question $question, Option $option): RedirectResponse
     {
         abort_unless($option->question_id === $question->id, 404);
+        $this->authorize('manage', $course);
 
         if ($option->answers()->exists()) {
             return redirect()

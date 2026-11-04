@@ -17,6 +17,8 @@ class QuestionController extends Controller
      */
     public function index(Course $course, Quiz $quiz): View
     {
+        $this->authorize('manage', $course);
+
         $questions = $quiz->questions()
             ->with('competency')
             ->latest()
@@ -30,7 +32,9 @@ class QuestionController extends Controller
      */
     public function create(Course $course, Quiz $quiz): View
     {
-        $competencies = $quiz->course->competencies()->latest()->get();
+        $this->authorize('manage', $course);
+
+        $competencies = $course->competencies()->latest()->get();
 
         return view('questions.create', compact('course', 'quiz', 'competencies'));
     }
@@ -40,6 +44,8 @@ class QuestionController extends Controller
      */
     public function store(Request $request, Course $course, Quiz $quiz): RedirectResponse
     {
+        $this->authorize('manage', $course);
+
         $validated = $request->validate([
             'competency_id' => [
                 'required',
@@ -63,7 +69,9 @@ class QuestionController extends Controller
      */
     public function edit(Course $course, Quiz $quiz, Question $question): View
     {
-        $competencies = $quiz->course->competencies()->latest()->get();
+        $this->authorize('manage', $course);
+
+        $competencies = $course->competencies()->latest()->get();
 
         return view('questions.edit', compact('course', 'quiz', 'question', 'competencies'));
     }
@@ -73,6 +81,8 @@ class QuestionController extends Controller
      */
     public function update(Request $request, Course $course, Quiz $quiz, Question $question): RedirectResponse
     {
+        $this->authorize('manage', $course);
+
         $validated = $request->validate([
             'competency_id' => [
                 'required',
@@ -96,6 +106,8 @@ class QuestionController extends Controller
      */
     public function destroy(Course $course, Quiz $quiz, Question $question): RedirectResponse
     {
+        $this->authorize('manage', $course);
+
         if ($question->answers()->exists()) {
             return redirect()
                 ->route('courses.quizzes.questions.index', [

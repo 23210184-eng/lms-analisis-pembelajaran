@@ -17,6 +17,8 @@ class CourseStudentController extends Controller
 
     public function index(Request $request, Course $course): View
     {
+        $this->authorize('viewStudents', $course);
+
         $search = trim((string) $request->query('search'));
 
         $students = User::query()
@@ -39,10 +41,16 @@ class CourseStudentController extends Controller
             ->orderBy('name')
             ->get();
 
-        $studentRows = $students->map(function (User $student) use ($course) {
-            $competencies = $this->analysis->competencyBreakdown($student, $course);
-            $masteredLabel = config('lms.status_labels.mastered');
-            $practiceLabel = config('lms.status_labels.practice');
+        $statusesByStudent = $this->analysis->studentCompetencyStatusesFor($students, collect([$course]));
+        $masteredLabel = config('lms.status_labels.mastered');
+        $practiceLabel = config('lms.status_labels.practice');
+
+        $studentRows = $students->map(function (User $student) use (
+            $statusesByStudent,
+            $masteredLabel,
+            $practiceLabel
+        ) {
+            $competencies = $statusesByStudent->get($student->id, collect());
 
             return [
                 'student' => $student,
@@ -67,6 +75,8 @@ class CourseStudentController extends Controller
 
     public function show(Course $course, User $student): View
     {
+        $this->authorize('viewStudents', $course);
+
         $enrolled = Enrollment::query()
             ->where('student_id', $student->id)
             ->where('course_id', $course->id)

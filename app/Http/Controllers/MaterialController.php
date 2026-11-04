@@ -3,11 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Models\Course;
-use App\Models\Enrollment;
 use App\Models\Material;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -18,6 +16,8 @@ class MaterialController extends Controller
      */
     public function index(Course $course): View
     {
+        $this->authorize('manage', $course);
+
         $materials = $course->materials()
             ->with('competency')
             ->latest()
@@ -31,6 +31,8 @@ class MaterialController extends Controller
      */
     public function create(Course $course): View
     {
+        $this->authorize('manage', $course);
+
         $competencies = $course->competencies()
             ->latest()
             ->get();
@@ -46,6 +48,8 @@ class MaterialController extends Controller
      */
     public function store(Request $request, Course $course): RedirectResponse
     {
+        $this->authorize('manage', $course);
+
         $validated = $request->validate([
             'competency_id' => [
                 'required',
@@ -77,6 +81,7 @@ class MaterialController extends Controller
     public function edit(Course $course, Material $material): View
     {
         abort_unless($material->course_id === $course->id, 404);
+        $this->authorize('manage', $course);
 
         $competencies = $course->competencies()
             ->latest()
@@ -91,6 +96,7 @@ class MaterialController extends Controller
     public function update(Request $request, Course $course, Material $material): RedirectResponse
     {
         abort_unless($material->course_id === $course->id, 404);
+        $this->authorize('manage', $course);
 
         $validated = $request->validate([
             'competency_id' => [
@@ -113,6 +119,7 @@ class MaterialController extends Controller
     public function destroy(Course $course, Material $material): RedirectResponse
     {
         abort_unless($material->course_id === $course->id, 404);
+        $this->authorize('manage', $course);
 
         $material->delete();
 
@@ -121,16 +128,12 @@ class MaterialController extends Controller
 
     public function showStudent(Material $material): View
     {
-        $enrolled = Enrollment::where('student_id', Auth::id())
-            ->where('course_id', $material->course_id)
-            ->exists();
-
-        abort_unless($enrolled, 403);
-
-        $material->load([
+        $material->loadMissing([
             'course',
             'competency',
         ]);
+
+        $this->authorize('view', $material->course);
 
         return view(
             'mahasiswa.materials.show',

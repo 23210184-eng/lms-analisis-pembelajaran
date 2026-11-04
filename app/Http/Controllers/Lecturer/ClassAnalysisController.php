@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Course;
 use App\Services\LearningAnalysisService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
 
@@ -17,7 +18,6 @@ class ClassAnalysisController extends Controller
     {
         $courses = Course::query()
             ->where('lecturer_id', Auth::id())
-            ->withCount('enrollments')
             ->orderBy('name')
             ->get();
 
@@ -30,22 +30,58 @@ class ClassAnalysisController extends Controller
         }
 
         $visibleCourses = $selectedCourse ? collect([$selectedCourse]) : $courses;
+        $analyses = $this->analysis->classAnalysis($visibleCourses);
 
-        $analysis = $visibleCourses->map(function (Course $course) {
-            $competencies = $this->analysis->classCompetencyBreakdown($course);
-            $average = $competencies->avg('percentage');
+        return view('dosen.analysis.index', [
+            'analysis' => $this->legacyAnalysis($analyses),
+            'analyses' => $analyses,
+            'courses' => $courses,
+            'selectedCourse' => $selectedCourse,
+        ]);
+    }
+
+    /**
+     * Pertahankan kontrak data lama untuk view yang sudah ada.
+     *
+     * @param  Collection<int, array<string, mixed>>  $analyses
+     * @return Collection<int, array<string, mixed>>
+     */
+    private function legacyAnalysis(Collection $analyses): Collection
+    {
+        return $analyses->map(function (array $analysis): array {
+            $metrics = $analysis['competency_metrics'];
+
+            $competencies = $metrics
+                ->map(fn (array $metric): array => [
+                    'competency' => $metric['competency'],
+                    'total' => $metric['total_answers'],
+                    'correct' => $metric['correct_answers'],
+                    'percentage' => $metric['percentage'],
+                    'status' => $metric['status'],
+                ])
+                ->values();
+
+            $competencySummary = $metrics
+                ->map(fn (array $metric): array => [
+                    'competency' => $metric['competency'],
+                    'assessed_students' => $metric['assessed_students'],
+                    'mastered_count' => $metric['mastered_count'],
+                    'practice_count' => $metric['practice_count'],
+                    'not_mastered_count' => $metric['not_mastered_count'],
+                ])
+                ->values();
 
             return [
-                'course' => $course,
-                'student_count' => $course->enrollments_count,
-                'graded_student_count' => $this->analysis->gradedStudentCount($course),
+                'course' => $analysis['course'],
+                'student_count' => $analysis['summary']['student_count'],
+                'graded_student_count' => $analysis['summary']['graded_student_count'],
                 'competencies' => $competencies,
-                'competency_summary' => $this->analysis->classStudentCompetencySummary($course),
-                'average' => $average !== null ? (int) round($average) : null,
+                'competency_summary' => $competencySummary,
+                'average' => $competencies->isNotEmpty()
+                    ? (int) round((float) $competencies->avg('percentage'))
+                    : null,
                 'weakest' => $competencies->first(),
             ];
-        });
-
-        return view('dosen.analysis.index', compact('analysis', 'selectedCourse'));
+        })->values();
     }
 }

@@ -5,9 +5,11 @@ use App\Http\Controllers\CompetencyController;
 use App\Http\Controllers\CourseController;
 use App\Http\Controllers\EnrollmentController;
 use App\Http\Controllers\Lecturer\ClassAnalysisController;
+use App\Http\Controllers\Lecturer\ContentController;
 use App\Http\Controllers\Lecturer\CourseStudentController;
 use App\Http\Controllers\Lecturer\DashboardController as LecturerDashboardController;
 use App\Http\Controllers\Lecturer\GradeController;
+use App\Http\Controllers\Lecturer\StudentController;
 use App\Http\Controllers\MaterialController;
 use App\Http\Controllers\OptionController;
 use App\Http\Controllers\ProfileController;
@@ -77,7 +79,10 @@ Route::middleware(['auth', 'verified', 'role:dosen', 'course.owner'])->group(fun
     Route::resource('courses.quizzes.questions', QuestionController::class)->except(['show'])->scoped();
     Route::resource('courses.quizzes.questions.options', OptionController::class)->except(['show'])->scoped();
     Route::get('/dosen/grades', [GradeController::class, 'index'])->name('dosen.grades.index');
+    Route::get('/dosen/grades/export', [GradeController::class, 'export'])->name('dosen.grades.export');
     Route::get('/dosen/class-analysis', [ClassAnalysisController::class, 'index'])->name('dosen.analysis.index');
+    Route::get('/dosen/students', [StudentController::class, 'index'])->name('dosen.students.index');
+    Route::get('/dosen/content', [ContentController::class, 'index'])->name('dosen.content.index');
 });
 
 Route::middleware(['auth', 'verified', 'role:mahasiswa'])->group(function () {

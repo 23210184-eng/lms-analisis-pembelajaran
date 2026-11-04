@@ -10,6 +10,8 @@ use App\Models\Material;
 use App\Models\Quiz;
 use App\Models\QuizAttempt;
 use App\Models\User;
+use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Collection;
 
 class LearningAnalysisService
@@ -389,6 +391,554 @@ class LearningAnalysisService
     }
 
     /**
+     * Ringkasan agregat untuk daftar dan detail mata kuliah dosen.
+     *
+     * Seluruh data dimuat sekaligus untuk semua mata kuliah agar tidak ada
+     * query tambahan per kartu mata kuliah.
+     *
+     * @param  Collection<int, Course>  $courses
+     * @return Collection<int, array{course: Course, student_count: int, material_count: int, quiz_count: int, average_score: int|null, at_risk_student_count: int, status_distribution: array{mastered: int, practice: int, not_mastered: int}, has_attempt_history: bool}>
+     */
+    public function lecturerCourseSummaries(Collection $courses): Collection
+    {
+        $courses = $courses->filter()->unique('id')->values();
+        $courseIds = $courses->pluck('id')->all();
+
+        if ($courseIds === []) {
+            return collect();
+        }
+
+        $enrollments = Enrollment::query()
+            ->whereIn('course_id', $courseIds)
+            ->with('student:id,name,email')
+            ->get()
+            ->groupBy('course_id');
+
+        $materialCounts = Material::query()
+            ->whereIn('course_id', $courseIds)
+            ->selectRaw('course_id, count(*) as aggregate')
+            ->groupBy('course_id')
+            ->pluck('aggregate', 'course_id');
+
+        $quizCounts = Quiz::query()
+            ->whereIn('course_id', $courseIds)
+            ->selectRaw('course_id, count(*) as aggregate')
+            ->groupBy('course_id')
+            ->pluck('aggregate', 'course_id');
+
+        $attempts = QuizAttempt::query()
+            ->with('quiz:id,course_id')
+            ->whereHas('quiz', fn ($query) => $query->whereIn('course_id', $courseIds))
+            ->get(['id', 'quiz_id', 'student_id', 'score']);
+
+        $attemptsByCourse = $attempts->groupBy(
+            fn (QuizAttempt $attempt) => $attempt->quiz?->course_id
+        );
+        $gradedAttempts = $attempts->whereNotNull('score');
+
+        $answers = Answer::query()
+            ->with(['question.competency', 'quizAttempt'])
+            ->whereIn('quiz_attempt_id', $gradedAttempts->pluck('id'))
+            ->get()
+            ->filter(fn (Answer $answer) => $answer->question?->competency !== null);
+
+        $answersByCourse = $answers->groupBy(
+            fn (Answer $answer) => $answer->question->competency->course_id
+        );
+
+        return $courses->map(function (Course $course) use ($enrollments, $attemptsByCourse, $answersByCourse, $materialCounts, $quizCounts) {
+            $courseEnrollments = $enrollments->get($course->id, collect());
+            $students = $courseEnrollments
+                ->pluck('student')
+                ->filter()
+                ->unique('id')
+                ->values()
+                ->keyBy('id');
+
+            $courseAttempts = $attemptsByCourse->get($course->id, collect());
+            $courseGradedAttempts = $courseAttempts
+                ->whereNotNull('score')
+                ->filter(fn (QuizAttempt $attempt) => $students->has($attempt->student_id))
+                ->values();
+
+            $courseAnswers = $answersByCourse->get($course->id, collect())
+                ->filter(fn (Answer $answer) => $students->has($answer->quizAttempt->student_id))
+                ->values();
+
+            $competencyStatuses = $this->studentCompetencyStatuses($courseAnswers);
+            $gradedAttemptsByStudent = $courseGradedAttempts->groupBy('student_id');
+
+            $studentRows = $students->map(function (User $student) use ($gradedAttemptsByStudent, $competencyStatuses) {
+                $studentAttempts = $gradedAttemptsByStudent->get($student->id, collect());
+                $average = $studentAttempts->isNotEmpty()
+                    ? (int) round((float) $studentAttempts->avg('score'))
+                    : null;
+                $risk = $this->riskAssessment(
+                    $average,
+                    $competencyStatuses->get($student->id, collect())
+                );
+
+                return [
+                    'average_score' => $average,
+                    'risk_level' => $risk['level'],
+                ];
+            });
+
+            $statusDistribution = ['mastered' => 0, 'practice' => 0, 'not_mastered' => 0];
+
+            foreach ($studentRows as $row) {
+                if ($row['average_score'] === null) {
+                    continue;
+                }
+
+                $statusDistribution[$this->statusKey($this->statusFor($row['average_score']))]++;
+            }
+
+            return [
+                'course' => $course,
+                'student_count' => $students->count(),
+                'material_count' => (int) $materialCounts->get($course->id, 0),
+                'quiz_count' => (int) $quizCounts->get($course->id, 0),
+                'average_score' => $courseGradedAttempts->isNotEmpty()
+                    ? (int) round((float) $courseGradedAttempts->avg('score'))
+                    : null,
+                'at_risk_student_count' => $studentRows
+                    ->filter(fn (array $row) => $row['risk_level'] !== 'baik')
+                    ->count(),
+                'status_distribution' => $statusDistribution,
+                'has_attempt_history' => $courseAttempts->isNotEmpty(),
+            ];
+        })->values();
+    }
+
+    /**
+     * Analisis kelas lengkap untuk halaman Analisis Kelas.
+     *
+     * Seluruh data dimuat per kumpulan mata kuliah agar tidak ada query
+     * tambahan per mahasiswa atau per kompetensi.
+     *
+     * @param  Collection<int, Course>  $courses
+     * @return Collection<int, array{
+     *     course: Course,
+     *     has_graded_attempts: bool,
+     *     summary: array{student_count: int, graded_student_count: int, average_score: int|null, at_risk_student_count: int, assessed_student_count: int},
+     *     students: Collection<int, array{student: User, average_score: int|null, risk_level: string, risk_label: string, cells: Collection<int, array{percentage: int|null, status: string|null}>}>,
+     *     competencies: Collection<int, Competency>,
+     *     competency_metrics: Collection<int, array{competency: Competency, total_answers: int, correct_answers: int, percentage: int, status: string, assessed_students: int, mastered_count: int, practice_count: int, not_mastered_count: int, materials: Collection<int, Material>, remedial_quiz: Quiz|null}>,
+     *     recommendations: Collection<int, array{competency: Competency, text: string, affected_students: int, assessed_students: int, materials: Collection<int, Material>, remedial_quiz: Quiz|null}>,
+     *     status_distribution: array{mastered: int, practice: int, not_mastered: int}
+     * }>
+     */
+    public function classAnalysis(Collection $courses): Collection
+    {
+        $courses = $courses->filter()->unique('id')->values();
+        $courseIds = $courses->pluck('id')->all();
+
+        if ($courseIds === []) {
+            return collect();
+        }
+
+        $enrollments = Enrollment::query()
+            ->whereIn('course_id', $courseIds)
+            ->with('student:id,name,email')
+            ->get()
+            ->groupBy('course_id');
+
+        $competencies = Competency::query()
+            ->whereIn('course_id', $courseIds)
+            ->orderBy('name')
+            ->get()
+            ->groupBy('course_id');
+
+        $attempts = QuizAttempt::query()
+            ->whereNotNull('score')
+            ->whereHas('quiz', fn ($query) => $query->whereIn('course_id', $courseIds))
+            ->with([
+                'quiz:id,course_id,title',
+                'answers:id,quiz_attempt_id,question_id,is_correct',
+                'answers.question:id,competency_id',
+                'answers.question.competency:id,course_id,name',
+            ])
+            ->get(['id', 'quiz_id', 'student_id', 'score']);
+
+        $attemptsByCourse = $attempts->groupBy(
+            fn (QuizAttempt $attempt) => $attempt->quiz?->course_id
+        );
+
+        $materials = Material::query()
+            ->whereIn('course_id', $courseIds)
+            ->orderBy('title')
+            ->get(['id', 'course_id', 'competency_id', 'title'])
+            ->groupBy('course_id');
+
+        $quizzes = Quiz::query()
+            ->whereIn('course_id', $courseIds)
+            ->with('questions:id,quiz_id,competency_id')
+            ->orderBy('title')
+            ->get(['id', 'course_id', 'title'])
+            ->groupBy('course_id');
+
+        $masteredThreshold = $this->thresholds()['mastered'];
+        $masteredLabel = config('lms.status_labels.mastered');
+        $practiceLabel = config('lms.status_labels.practice');
+        $notMasteredLabel = config('lms.status_labels.not_mastered');
+
+        return $courses->map(function (Course $course) use (
+            $enrollments,
+            $competencies,
+            $attemptsByCourse,
+            $materials,
+            $quizzes,
+            $masteredThreshold,
+            $masteredLabel,
+            $practiceLabel,
+            $notMasteredLabel
+        ) {
+            $courseEnrollments = $enrollments->get($course->id, collect());
+            $students = $courseEnrollments
+                ->pluck('student')
+                ->filter()
+                ->unique('id')
+                ->sortBy('name')
+                ->values();
+
+            $studentsById = $students->keyBy('id');
+            $courseCompetencies = $competencies->get($course->id, collect())->values();
+            $courseAttempts = $attemptsByCourse->get($course->id, collect())
+                ->filter(fn (QuizAttempt $attempt) => $studentsById->has($attempt->student_id))
+                ->values();
+            $courseAttemptsByStudent = $courseAttempts->groupBy('student_id');
+            $courseMaterials = $materials->get($course->id, collect())->groupBy('competency_id');
+            $courseQuizzes = $quizzes->get($course->id, collect());
+            $competencyAnswerTotals = $courseAttempts
+                ->flatMap(fn (QuizAttempt $attempt) => $attempt->answers)
+                ->filter(fn (Answer $answer) => $answer->question?->competency !== null)
+                ->groupBy(fn (Answer $answer) => $answer->question->competency_id)
+                ->map(fn (Collection $answers) => [
+                    'total' => $answers->count(),
+                    'correct' => $answers->where('is_correct', true)->count(),
+                ]);
+
+            $studentRows = $students->map(function (User $student) use (
+                $courseAttemptsByStudent,
+                $courseCompetencies
+            ) {
+                $studentAttempts = $courseAttemptsByStudent->get($student->id, collect());
+                $scores = $studentAttempts->pluck('score')->filter(fn ($score) => $score !== null);
+                $averageScore = $scores->isNotEmpty()
+                    ? (int) round((float) $scores->avg())
+                    : null;
+
+                $answers = $studentAttempts
+                    ->flatMap(fn (QuizAttempt $attempt) => $attempt->answers)
+                    ->filter(fn (Answer $answer) => $answer->question?->competency !== null);
+
+                $answersByCompetency = $answers->groupBy(
+                    fn (Answer $answer) => $answer->question->competency_id
+                );
+
+                $cells = $courseCompetencies->mapWithKeys(function (Competency $competency) use ($answersByCompetency) {
+                    $items = $answersByCompetency->get($competency->id, collect());
+
+                    if ($items->isEmpty()) {
+                        return [$competency->id => [
+                            'percentage' => null,
+                            'status' => null,
+                        ]];
+                    }
+
+                    $total = $items->count();
+                    $correct = $items->where('is_correct', true)->count();
+                    $percentage = $total > 0 ? (int) round(($correct / $total) * 100) : 0;
+
+                    return [$competency->id => [
+                        'percentage' => $percentage,
+                        'status' => $this->statusFor($percentage),
+                    ]];
+                });
+
+                $competencyStatuses = $cells
+                    ->filter(fn (array $cell) => $cell['status'] !== null)
+                    ->map(fn (array $cell) => [
+                        'percentage' => $cell['percentage'],
+                        'status' => $cell['status'],
+                    ])
+                    ->values();
+
+                $risk = $this->riskAssessment($averageScore, $competencyStatuses);
+
+                return [
+                    'student' => $student,
+                    'average_score' => $averageScore,
+                    'risk_level' => $risk['level'],
+                    'risk_label' => $risk['label'],
+                    'cells' => $cells,
+                ];
+            })->values();
+
+            $statusDistribution = ['mastered' => 0, 'practice' => 0, 'not_mastered' => 0];
+
+            foreach ($studentRows as $row) {
+                if ($row['average_score'] === null) {
+                    continue;
+                }
+
+                $statusDistribution[$this->statusKey($this->statusFor($row['average_score']))]++;
+            }
+
+            $competencyMetrics = $courseCompetencies->map(function (Competency $competency) use (
+                $studentRows,
+                $courseMaterials,
+                $courseQuizzes,
+                $competencyAnswerTotals,
+                $masteredLabel,
+                $practiceLabel,
+                $notMasteredLabel
+            ) {
+                $assessedCells = $studentRows
+                    ->map(fn (array $row) => $row['cells']->get($competency->id))
+                    ->filter(fn ($cell) => $cell !== null && $cell['percentage'] !== null)
+                    ->values();
+
+                $assessedCount = $assessedCells->count();
+                $percentage = $assessedCount > 0
+                    ? (int) round((float) $assessedCells->avg('percentage'))
+                    : null;
+                $answerTotals = $competencyAnswerTotals->get($competency->id, [
+                    'total' => 0,
+                    'correct' => 0,
+                ]);
+
+                $materials = $courseMaterials->get($competency->id, collect())->values();
+                $remedialQuiz = $courseQuizzes->first(fn (Quiz $quiz) => $quiz->questions->contains(
+                    fn ($question) => $question->competency_id === $competency->id
+                ));
+
+                return [
+                    'competency' => $competency,
+                    'total_answers' => $answerTotals['total'],
+                    'correct_answers' => $answerTotals['correct'],
+                    'percentage' => $percentage ?? 0,
+                    'status' => $this->statusFor($percentage ?? 0),
+                    'assessed_students' => $assessedCount,
+                    'mastered_count' => $assessedCells->filter(fn (array $cell) => $cell['status'] === $masteredLabel)->count(),
+                    'practice_count' => $assessedCells->filter(fn (array $cell) => $cell['status'] === $practiceLabel)->count(),
+                    'not_mastered_count' => $assessedCells->filter(fn (array $cell) => $cell['status'] === $notMasteredLabel)->count(),
+                    'materials' => $materials,
+                    'remedial_quiz' => $remedialQuiz,
+                ];
+            })->filter(fn (array $metric) => $metric['assessed_students'] > 0)
+                ->sortBy('percentage')
+                ->values();
+
+            $recommendations = $competencyMetrics
+                ->filter(fn (array $metric) => $metric['percentage'] < $masteredThreshold)
+                ->take(3)
+                ->map(function (array $metric) {
+                    $affectedStudents = $metric['assessed_students'] - $metric['mastered_count'];
+
+                    return [
+                        'competency' => $metric['competency'],
+                        'affected_students' => $affectedStudents,
+                        'assessed_students' => $metric['assessed_students'],
+                        'text' => sprintf(
+                            '%d dari %d mahasiswa belum mencapai target %s pada kompetensi %s.',
+                            $affectedStudents,
+                            $metric['assessed_students'],
+                            config('lms.status_labels.mastered'),
+                            $metric['competency']->name
+                        ),
+                        'materials' => $metric['materials'],
+                        'remedial_quiz' => $metric['remedial_quiz'],
+                    ];
+                })
+                ->values();
+
+            return [
+                'course' => $course,
+                'has_graded_attempts' => $courseAttempts->isNotEmpty(),
+                'summary' => [
+                    'student_count' => $students->count(),
+                    'graded_student_count' => $studentRows
+                        ->filter(fn (array $row) => $row['average_score'] !== null)
+                        ->count(),
+                    'average_score' => $courseAttempts->isNotEmpty()
+                        ? (int) round((float) $courseAttempts->avg('score'))
+                        : null,
+                    'at_risk_student_count' => $studentRows
+                        ->filter(fn (array $row) => $row['risk_level'] !== 'baik')
+                        ->count(),
+                    'assessed_student_count' => $studentRows
+                        ->filter(fn (array $row) => $row['average_score'] !== null)
+                        ->count(),
+                ],
+                'students' => $studentRows,
+                'competencies' => $courseCompetencies,
+                'competency_metrics' => $competencyMetrics,
+                'recommendations' => $recommendations,
+                'status_distribution' => $statusDistribution,
+            ];
+        })->values();
+    }
+
+    /**
+     * Daftar mahasiswa pada mata kuliah milik dosen.
+     *
+     * @param  Collection<int, Course>  $courses
+     * @return LengthAwarePaginator<int, array{student: User, average_score: int|null, risk_level: string, risk_label: string, reason: string, courses: Collection<int, Course>}>
+     */
+    public function lecturerStudents(Collection $courses, string $search = '', ?string $status = null): LengthAwarePaginator
+    {
+        $courses = $courses->filter()->unique('id')->values();
+        $courseIds = $courses->pluck('id')->all();
+
+        if ($courseIds === []) {
+            return $this->paginateStudentRows(collect());
+        }
+
+        $students = User::query()
+            ->whereHas('enrollments', fn ($query) => $query->whereIn('course_id', $courseIds))
+            ->when($search !== '', function ($query) use ($search) {
+                $query->where(function ($query) use ($search) {
+                    $query->where('name', 'like', '%'.$search.'%')
+                        ->orWhere('email', 'like', '%'.$search.'%');
+                });
+            })
+            ->orderBy('name')
+            ->get(['id', 'name', 'email']);
+
+        if ($students->isEmpty()) {
+            return $this->paginateStudentRows(collect());
+        }
+
+        $studentIds = $students->pluck('id')->all();
+        $coursesById = $courses->keyBy('id');
+
+        $statusesByStudent = $this->studentCompetencyStatusesFor($students, $courses);
+
+        $averages = QuizAttempt::query()
+            ->whereIn('student_id', $studentIds)
+            ->whereNotNull('score')
+            ->whereHas('quiz', fn ($query) => $query->whereIn('course_id', $courseIds))
+            ->selectRaw('student_id, AVG(score) as average_score')
+            ->groupBy('student_id')
+            ->get()
+            ->keyBy('student_id');
+
+        $enrollmentsByStudent = Enrollment::query()
+            ->whereIn('student_id', $studentIds)
+            ->whereIn('course_id', $courseIds)
+            ->get(['student_id', 'course_id'])
+            ->groupBy('student_id');
+
+        $rows = $students->map(function (User $student) use (
+            $statusesByStudent,
+            $averages,
+            $enrollmentsByStudent,
+            $coursesById
+        ) {
+            $statuses = $statusesByStudent->get($student->id, collect());
+            $average = $averages->get($student->id)?->average_score;
+            $averageScore = $average !== null ? (int) round((float) $average) : null;
+            $risk = $this->riskAssessment($averageScore, $statuses);
+
+            $studentCourses = $enrollmentsByStudent
+                ->get($student->id, collect())
+                ->map(fn (Enrollment $enrollment) => $coursesById->get($enrollment->course_id))
+                ->filter()
+                ->unique('id')
+                ->sortBy('name')
+                ->values();
+
+            return [
+                'student' => $student,
+                'average_score' => $averageScore,
+                'risk_level' => $risk['level'],
+                'risk_label' => $risk['label'],
+                'reason' => $this->riskReason($averageScore, $statuses),
+                'courses' => $studentCourses,
+                'risk_priority' => $this->riskPriority($risk['level']),
+            ];
+        });
+
+        if (in_array($status, ['risiko_tinggi', 'waspada', 'baik'], true)) {
+            $rows = $rows->where('risk_level', $status)->values();
+        }
+
+        $rows = $rows
+            ->sort(function (array $left, array $right): int {
+                $risk = $left['risk_priority'] <=> $right['risk_priority'];
+
+                if ($risk !== 0) {
+                    return $risk;
+                }
+
+                $average = ($left['average_score'] ?? PHP_INT_MAX) <=> ($right['average_score'] ?? PHP_INT_MAX);
+
+                if ($average !== 0) {
+                    return $average;
+                }
+
+                return $left['student']->name <=> $right['student']->name;
+            })
+            ->values()
+            ->map(function (array $row): array {
+                unset($row['risk_priority']);
+
+                return $row;
+            });
+
+        return $this->paginateStudentRows($rows);
+    }
+
+    /**
+     * Status penguasaan per kompetensi untuk sekumpulan mahasiswa.
+     *
+     * @param  Collection<int, User>  $students
+     * @param  Collection<int, Course>  $courses
+     * @return Collection<int, Collection<int, array{percentage: int, status: string}>>
+     */
+    public function studentCompetencyStatusesFor(Collection $students, Collection $courses): Collection
+    {
+        $studentIds = $students->pluck('id')->filter()->unique()->values();
+        $courseIds = $courses->pluck('id')->filter()->unique()->values();
+
+        if ($studentIds->isEmpty() || $courseIds->isEmpty()) {
+            return collect();
+        }
+
+        return Answer::query()
+            ->join('quiz_attempts', 'quiz_attempts.id', '=', 'answers.quiz_attempt_id')
+            ->join('quizzes', 'quizzes.id', '=', 'quiz_attempts.quiz_id')
+            ->join('questions', 'questions.id', '=', 'answers.question_id')
+            ->whereIn('quiz_attempts.student_id', $studentIds)
+            ->whereNotNull('quiz_attempts.score')
+            ->whereNotNull('questions.competency_id')
+            ->whereIn('quizzes.course_id', $courseIds)
+            ->get([
+                'quiz_attempts.student_id as student_id',
+                'questions.competency_id as competency_id',
+                'answers.is_correct',
+            ])
+            ->groupBy('student_id')
+            ->map(function (Collection $answers): Collection {
+                return $answers
+                    ->groupBy('competency_id')
+                    ->map(function (Collection $items): array {
+                        $total = $items->count();
+                        $correct = $items->where('is_correct', true)->count();
+                        $percentage = $total > 0 ? (int) round(($correct / $total) * 100) : 0;
+
+                        return [
+                            'percentage' => $percentage,
+                            'status' => $this->statusFor($percentage),
+                        ];
+                    })
+                    ->values();
+            });
+    }
+
+    /**
      * Tentukan tingkat risiko mahasiswa dari rata-rata nilai dan status kompetensi.
      *
      * Aturan ini tidak disimpan ke basis data; nilainya dihitung ulang setiap
@@ -570,6 +1120,76 @@ class LearningAnalysisService
             $practiceLabel => 'practice',
             default => 'not_mastered',
         };
+    }
+
+    /**
+     * Ringkasan penyebab risiko dalam satu kalimat.
+     *
+     * @param  Collection<int, array{percentage: int, status: string}>  $competencyStatuses
+     */
+    protected function riskReason(?int $averageScore, Collection $competencyStatuses): string
+    {
+        $thresholds = $this->thresholds();
+        $notMasteredCount = $competencyStatuses
+            ->where('status', config('lms.status_labels.not_mastered'))
+            ->count();
+        $practiceCount = $competencyStatuses
+            ->where('status', config('lms.status_labels.practice'))
+            ->count();
+
+        if ($averageScore === null) {
+            return 'Belum ada nilai kuis yang tercatat.';
+        }
+
+        if ($averageScore < $thresholds['practice']) {
+            return $notMasteredCount > 0
+                ? sprintf(
+                    'Rata-rata nilai %d di bawah ambang %d dan %d kompetensi belum dikuasai.',
+                    $averageScore,
+                    $thresholds['practice'],
+                    $notMasteredCount
+                )
+                : sprintf('Rata-rata nilai %d di bawah ambang %d.', $averageScore, $thresholds['practice']);
+        }
+
+        if ($averageScore < $thresholds['mastered']) {
+            return $practiceCount > 0
+                ? sprintf(
+                    'Rata-rata nilai %d di bawah ambang %d dan %d kompetensi masih perlu latihan.',
+                    $averageScore,
+                    $thresholds['mastered'],
+                    $practiceCount
+                )
+                : sprintf('Rata-rata nilai %d di bawah ambang %d.', $averageScore, $thresholds['mastered']);
+        }
+
+        if ($notMasteredCount > 0) {
+            return sprintf('%d kompetensi belum dikuasai.', $notMasteredCount);
+        }
+
+        if ($practiceCount > 0) {
+            return sprintf('%d kompetensi masih perlu latihan.', $practiceCount);
+        }
+
+        return 'Rata-rata nilai dan penguasaan kompetensi berada pada ambang aman.';
+    }
+
+    /**
+     * @param  Collection<int, array{student: User, average_score: int|null, risk_level: string, risk_label: string, reason: string, courses: Collection<int, Course>}>  $rows
+     * @return LengthAwarePaginator<int, array{student: User, average_score: int|null, risk_level: string, risk_label: string, reason: string, courses: Collection<int, Course>}>
+     */
+    protected function paginateStudentRows(Collection $rows): LengthAwarePaginator
+    {
+        $perPage = 15;
+        $page = Paginator::resolveCurrentPage();
+
+        return (new LengthAwarePaginator(
+            $rows->forPage($page, $perPage)->values(),
+            $rows->count(),
+            $perPage,
+            $page,
+            ['path' => Paginator::resolveCurrentPath()]
+        ))->withQueryString();
     }
 
     /**

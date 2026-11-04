@@ -12,6 +12,8 @@ class CompetencyController extends Controller
 {
     public function index(Course $course): View
     {
+        $this->authorize('manage', $course);
+
         $competencies = $course->competencies()->latest()->get();
 
         return view('competencies.index', compact('course', 'competencies'));
@@ -19,11 +21,15 @@ class CompetencyController extends Controller
 
     public function create(Course $course): View
     {
+        $this->authorize('manage', $course);
+
         return view('competencies.create', compact('course'));
     }
 
     public function store(Request $request, Course $course): RedirectResponse
     {
+        $this->authorize('manage', $course);
+
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'description' => 'nullable|string',
@@ -44,6 +50,7 @@ class CompetencyController extends Controller
     public function edit(Course $course, Competency $competency): View
     {
         abort_unless($competency->course_id === $course->id, 404);
+        $this->authorize('manage', $course);
 
         return view('competencies.edit', compact('course', 'competency'));
     }
@@ -54,6 +61,7 @@ class CompetencyController extends Controller
         Competency $competency
     ): RedirectResponse {
         abort_unless($competency->course_id === $course->id, 404);
+        $this->authorize('manage', $course);
 
         $validated = $request->validate([
             'name' => 'required|string|max:255',
@@ -72,6 +80,7 @@ class CompetencyController extends Controller
         Competency $competency
     ): RedirectResponse {
         abort_unless($competency->course_id === $course->id, 404);
+        $this->authorize('manage', $course);
 
         if ($competency->questions()->whereHas('answers')->exists()) {
             return redirect()

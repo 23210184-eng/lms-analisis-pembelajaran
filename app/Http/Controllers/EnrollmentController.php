@@ -39,15 +39,11 @@ class EnrollmentController extends Controller
 
     public function show(Course $course): View
     {
-        $enrolled = Enrollment::where('student_id', Auth::id())
-            ->where('course_id', $course->id)
-            ->exists();
-
-        abort_unless($enrolled, 403);
+        $this->authorize('view', $course);
 
         $course->load([
             'lecturer',
-            'materials',
+            'materials.competency',
             'quizzes',
         ]);
 

@@ -3,10 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\Course;
-use App\Models\Enrollment;
 use App\Models\Quiz;
 use App\Models\QuizAttempt;
-use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -17,19 +15,7 @@ class QuizController extends Controller
 {
     public function index(Course $course): View
     {
-        /** @var User $user */
-        $user = Auth::user();
-
-        if ($user->role === 'dosen') {
-            abort_unless($course->lecturer_id === $user->id, 403);
-        } else {
-            $enrolled = Enrollment::query()
-                ->where('student_id', $user->id)
-                ->where('course_id', $course->id)
-                ->exists();
-
-            abort_unless($enrolled, 403);
-        }
+        $this->authorize('view', $course);
 
         $quizzes = $course->quizzes()->latest()->get();
 
@@ -38,11 +24,15 @@ class QuizController extends Controller
 
     public function create(Course $course): View
     {
+        $this->authorize('manage', $course);
+
         return view('quizzes.create', compact('course'));
     }
 
     public function store(Request $request, Course $course): RedirectResponse
     {
+        $this->authorize('manage', $course);
+
         $validated = $request->validate([
             'title' => 'required|string|max:255',
             'description' => 'nullable|string',
@@ -63,6 +53,7 @@ class QuizController extends Controller
     public function edit(Course $course, Quiz $quiz): View
     {
         abort_unless($quiz->course_id === $course->id, 404);
+        $this->authorize('manage', $course);
 
         return view('quizzes.edit', compact('course', 'quiz'));
     }
@@ -73,6 +64,7 @@ class QuizController extends Controller
         Quiz $quiz
     ): RedirectResponse {
         abort_unless($quiz->course_id === $course->id, 404);
+        $this->authorize('manage', $course);
 
         $validated = $request->validate([
             'title' => 'required|string|max:255',
@@ -91,6 +83,7 @@ class QuizController extends Controller
         Quiz $quiz
     ): RedirectResponse {
         abort_unless($quiz->course_id === $course->id, 404);
+        $this->authorize('manage', $course);
 
         if ($quiz->attempts()->exists()) {
             return redirect()
@@ -107,7 +100,7 @@ class QuizController extends Controller
 
     public function take(Quiz $quiz): View
     {
-        $this->authorizeEnrollment($quiz);
+        $this->authorize('take', $quiz);
 
         $quiz->load([
             'questions.options',
@@ -124,7 +117,7 @@ class QuizController extends Controller
         Request $request,
         Quiz $quiz
     ): RedirectResponse {
-        $this->authorizeEnrollment($quiz);
+        $this->authorize('take', $quiz);
 
         $quiz->load([
             'questions.options',
@@ -219,7 +212,7 @@ class QuizController extends Controller
 
     public function result(QuizAttempt $attempt): View
     {
-        abort_unless($attempt->student_id === Auth::id(), 403);
+        $this->authorize('view', $attempt);
 
         $attempt->load([
             'quiz',
@@ -245,18 +238,5 @@ class QuizController extends Controller
                 'wrongCount'
             )
         );
-    }
-
-    /**
-     * Pastikan mahasiswa terdaftar pada mata kuliah kuis tersebut.
-     */
-    protected function authorizeEnrollment(Quiz $quiz): void
-    {
-        $enrolled = Enrollment::query()
-            ->where('student_id', Auth::id())
-            ->where('course_id', $quiz->course_id)
-            ->exists();
-
-        abort_unless($enrolled, 403);
     }
 }

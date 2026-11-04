@@ -2,26 +2,33 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\StoreCourseRequest;
+use App\Http\Requests\UpdateCourseRequest;
 use App\Models\Course;
 use App\Models\Enrollment;
 use App\Models\User;
-use Illuminate\Http\Request;
+use App\Services\LearningAnalysisService;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\View\View;
 
 class CourseController extends Controller
 {
+    public function __construct(protected LearningAnalysisService $analysis) {}
+
     /**
      * Display a listing of the resource.
      */
-    public function index()
+    public function index(): View
     {
         /** @var User $user */
         $user = Auth::user();
 
         if ($user->role === 'dosen') {
             $courses = $user->courses()->latest()->get();
+            $summaries = $this->analysis->lecturerCourseSummaries($courses);
 
-            return view('courses.index', compact('courses'));
+            return view('courses.index', compact('summaries'));
         }
 
         $courses = Course::with('lecturer')->latest()->get();
@@ -36,7 +43,7 @@ class CourseController extends Controller
     /**
      * Show the form for creating a new resource.
      */
-    public function create()
+    public function create(): View
     {
         return view('courses.create');
     }
@@ -44,17 +51,9 @@ class CourseController extends Controller
     /**
      * Store a newly created resource in storage.
      */
-    public function store(Request $request)
+    public function store(StoreCourseRequest $request): RedirectResponse
     {
-        $validated = $request->validate([
-            'name' => 'required|string|max:255',
-            'code' => 'required|string|max:255|unique:courses,code',
-            'description' => 'nullable|string',
-        ]);
-
-        /** @var User $user */
-        $user = Auth::user();
-        $user->courses()->create($validated);
+        $request->user()->courses()->create($request->validated());
 
         return redirect()
             ->route('courses.index')
@@ -64,24 +63,19 @@ class CourseController extends Controller
     /**
      * Display the specified resource.
      */
-    public function show(Course $course)
+    public function show(Course $course): View
     {
         /** @var User $user */
         $user = Auth::user();
 
+        $this->authorize('view', $course);
+
         if ($user->role === 'dosen') {
-            abort_unless($course->lecturer_id === $user->id, 403);
+            $summary = $this->analysis->lecturerCourseSummaries(collect([$course]))->first();
+            $competencies = $this->analysis->classCompetencyBreakdown($course);
 
-            $course->loadCount(['competencies', 'materials', 'quizzes']);
-
-            return view('courses.show', compact('course'));
+            return view('courses.show', compact('course', 'summary', 'competencies'));
         }
-
-        $enrolled = Enrollment::where('student_id', $user->id)
-            ->where('course_id', $course->id)
-            ->exists();
-
-        abort_unless($enrolled, 403);
 
         $course->load([
             'lecturer',
@@ -95,11 +89,9 @@ class CourseController extends Controller
     /**
      * Show the form for editing the specified resource.
      */
-    public function edit(string $id)
+    public function edit(Course $course): View
     {
-        /** @var User $user */
-        $user = Auth::user();
-        $course = $user->courses()->findOrFail($id);
+        $this->authorize('manage', $course);
 
         return view('courses.edit', compact('course'));
     }
@@ -107,20 +99,11 @@ class CourseController extends Controller
     /**
      * Update the specified resource in storage.
      */
-    public function update(Request $request, string $id)
+    public function update(UpdateCourseRequest $request, Course $course): RedirectResponse
     {
-        $validated = $request->validate([
-            'name' => 'required|string|max:255',
-            'code' => 'required|string|max:255|unique:courses,code,'.$id,
-            'description' => 'nullable|string',
-        ]);
+        $this->authorize('manage', $course);
 
-        /** @var User $user */
-        $user = Auth::user();
-
-        $course = $user->courses()->findOrFail($id);
-
-        $course->update($validated);
+        $course->update($request->validated());
 
         return redirect()
             ->route('courses.index')
@@ -130,12 +113,9 @@ class CourseController extends Controller
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy(string $id)
+    public function destroy(Course $course): RedirectResponse
     {
-        /** @var User $user */
-        $user = Auth::user();
-
-        $course = $user->courses()->findOrFail($id);
+        $this->authorize('manage', $course);
 
         if ($course->quizzes()->whereHas('attempts')->exists()) {
             return redirect()

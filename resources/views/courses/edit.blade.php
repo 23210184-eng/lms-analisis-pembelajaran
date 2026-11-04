@@ -1,95 +1,68 @@
-<x-app-layout>
-    <x-slot name="header">
-        <h2 class="font-semibold text-xl text-gray-800 dark:text-gray-200 leading-tight">
-            Edit Mata Kuliah
-        </h2>
-    </x-slot>
+<x-lecturer-dashboard-layout :nav-course="$course">
+    <div class="mx-auto max-w-3xl space-y-6">
+        <header>
+            <a href="{{ route('courses.show', $course) }}"
+                class="text-sm font-semibold text-[#0F6B5E] hover:text-[#0B5D51]">
+                &larr; Kembali ke detail mata kuliah
+            </a>
+            <h1 class="mt-2 text-2xl font-bold tracking-tight text-[#14231F] sm:text-3xl">
+                Ubah Mata Kuliah
+            </h1>
+            <p class="mt-1 text-sm text-[#52625C]">
+                Perbarui informasi dasar {{ $course->name }}.
+            </p>
+        </header>
 
-    <div class="py-12">
-        <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
+        <x-card>
+            <form method="POST" action="{{ route('courses.update', $course) }}" class="space-y-5">
+                @csrf
+                @method('PUT')
 
-            <div class="bg-white dark:bg-gray-800 overflow-hidden shadow-sm sm:rounded-lg">
-                <div class="p-6">
-
-                    <form method="POST" action="{{ route('courses.update', $course) }}">
-                        @csrf
-                        @method('PUT')
-
-                        <div class="mb-4">
-                            <label for="name"
-                                class="block text-sm font-medium text-gray-700 dark:text-gray-300">
-                                Nama Mata Kuliah
-                            </label>
-
-                            <input type="text"
-                                id="name"
-                                name="name"
-                                value="{{ old('name', $course->name) }}"
-                                class="mt-1 block w-full rounded-md border-gray-300"
-                                required>
-
-                            @error('name')
-                                <p class="text-sm text-red-600 mt-1">
-                                    {{ $message }}
-                                </p>
-                            @enderror
-                        </div>
-
-                        <div class="mb-4">
-                            <label for="code"
-                                class="block text-sm font-medium text-gray-700 dark:text-gray-300">
-                                Kode Mata Kuliah
-                            </label>
-
-                            <input type="text"
-                                id="code"
-                                name="code"
-                                value="{{ old('code', $course->code) }}"
-                                class="mt-1 block w-full rounded-md border-gray-300"
-                                required>
-
-                            @error('code')
-                                <p class="text-sm text-red-600 mt-1">
-                                    {{ $message }}
-                                </p>
-                            @enderror
-                        </div>
-
-                        <div class="mb-4">
-                            <label for="description"
-                                class="block text-sm font-medium text-gray-700 dark:text-gray-300">
-                                Deskripsi
-                            </label>
-
-                            <textarea id="description"
-                                    name="description"
-                                    rows="4"
-                                    class="mt-1 block w-full rounded-md border-gray-300">{{ old('description', $course->description) }}</textarea>
-
-                            @error('description')
-                                <p class="text-sm text-red-600 mt-1">
-                                    {{ $message }}
-                                </p>
-                            @enderror
-                        </div>
-
-                        <div class="flex gap-2">
-                            <a href="{{ route('courses.index') }}"
-                            class="px-4 py-2 bg-gray-300 rounded-md">
-                                Batal
-                            </a>
-
-                            <button type="submit"
-                                    class="px-4 py-2 bg-gray-800 text-white rounded-md">
-                                Update
-                            </button>
-                        </div>
-
-                    </form>
-
+                <div>
+                    <label for="name" class="block text-sm font-semibold text-[#14231F]">
+                        Nama Mata Kuliah
+                    </label>
+                    <input type="text" id="name" name="name" value="{{ old('name', $course->name) }}" required
+                        aria-describedby="{{ $errors->has('name') ? 'name-error' : '' }}"
+                        class="mt-2 block min-h-[44px] w-full rounded-xl border border-[#DDE5E1] bg-white px-3 py-2.5 text-sm text-[#14231F] shadow-sm focus:border-[#0F6B5E] focus:outline-none focus:ring-2 focus:ring-[#0F6B5E]/20">
+                    @error('name')
+                        <p id="name-error" class="mt-1.5 text-sm text-[#7A1F10]">{{ $message }}</p>
+                    @enderror
                 </div>
-            </div>
 
-        </div>
+                <div>
+                    <label for="code" class="block text-sm font-semibold text-[#14231F]">
+                        Kode Mata Kuliah
+                    </label>
+                    <input type="text" id="code" name="code" value="{{ old('code', $course->code) }}" required
+                        aria-describedby="{{ $errors->has('code') ? 'code-error' : '' }}"
+                        class="mt-2 block min-h-[44px] w-full rounded-xl border border-[#DDE5E1] bg-white px-3 py-2.5 text-sm text-[#14231F] shadow-sm focus:border-[#0F6B5E] focus:outline-none focus:ring-2 focus:ring-[#0F6B5E]/20">
+                    @error('code')
+                        <p id="code-error" class="mt-1.5 text-sm text-[#7A1F10]">{{ $message }}</p>
+                    @enderror
+                </div>
+
+                <div>
+                    <label for="description" class="block text-sm font-semibold text-[#14231F]">
+                        Deskripsi
+                    </label>
+                    <textarea id="description" name="description" rows="5"
+                        aria-describedby="{{ $errors->has('description') ? 'description-error' : '' }}"
+                        class="mt-2 block w-full rounded-xl border border-[#DDE5E1] bg-white px-3 py-2.5 text-sm text-[#14231F] shadow-sm focus:border-[#0F6B5E] focus:outline-none focus:ring-2 focus:ring-[#0F6B5E]/20">{{ old('description', $course->description) }}</textarea>
+                    @error('description')
+                        <p id="description-error" class="mt-1.5 text-sm text-[#7A1F10]">{{ $message }}</p>
+                    @enderror
+                </div>
+
+                <div class="flex flex-col-reverse gap-2 border-t border-[#DDE5E1] pt-5 sm:flex-row sm:justify-end">
+                    <x-button variant="secondary" :href="route('courses.show', $course)">
+                        Batal
+                    </x-button>
+                    <x-button type="submit">
+                        Simpan Perubahan
+                    </x-button>
+                </div>
+            </form>
+        </x-card>
     </div>
-</x-app-layout>
+</x-lecturer-dashboard-layout>
