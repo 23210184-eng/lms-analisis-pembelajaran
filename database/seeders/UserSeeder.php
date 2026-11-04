@@ -1,0 +1,55 @@
+<?php
+
+namespace Database\Seeders;
+
+use App\Models\User;
+use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\Hash;
+
+class UserSeeder extends Seeder
+{
+    /**
+     * Seed the demo lecturers and students.
+     */
+    public function run(): void
+    {
+        $password = Hash::make('password');
+
+        $dosens = [
+            ['name' => 'Dr. Budi Santoso, M.Kom', 'email' => 'budi@lms.test'],
+            ['name' => 'Siti Aminah, M.T.', 'email' => 'siti@lms.test'],
+        ];
+
+        foreach ($dosens as $dosen) {
+            User::updateOrCreate(
+                ['email' => $dosen['email']],
+                [
+                    'name' => $dosen['name'],
+                    'password' => $password,
+                    'role' => 'dosen',
+                    'email_verified_at' => now(),
+                ]
+            );
+        }
+
+        $mahasiswas = [
+            ['name' => 'Andi Pratama', 'email' => 'andi@lms.test'],
+            ['name' => 'Bunga Lestari', 'email' => 'bunga@lms.test'],
+            ['name' => 'Citra Dewi', 'email' => 'citra@lms.test'],
+            ['name' => 'Dimas Saputra', 'email' => 'dimas@lms.test'],
+            ['name' => 'Eka Wulandari', 'email' => 'eka@lms.test'],
+        ];
+
+        foreach ($mahasiswas as $mahasiswa) {
+            User::updateOrCreate(
+                ['email' => $mahasiswa['email']],
+                [
+                    'name' => $mahasiswa['name'],
+                    'password' => $password,
+                    'role' => 'mahasiswa',
+                    'email_verified_at' => now(),
+                ]
+            );
+        }
+    }
+}
