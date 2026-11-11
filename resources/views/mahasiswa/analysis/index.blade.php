@@ -15,6 +15,30 @@
                     percobaan kuis Anda. Kompetensi diurutkan dari yang paling
                     lemah ke paling kuat, lengkap dengan rekomendasi materi.
                 </p>
+                <h2 class="mt-4 font-semibold">Ringkasan</h2>
+                <p>Rata-rata nilai kuis: {{ $dashboardMetrics['rata_rata_nilai_kuis'] !== null ? $dashboardMetrics['rata_rata_nilai_kuis'].'%' : 'Belum ada data' }}</p>
+                <p>Kompetensi dikuasai: {{ $dashboardMetrics['penguasaan_kompetensi'] ?? 'Belum ada data' }}</p>
+                <h2 class="mt-4 font-semibold">Tren Percobaan</h2>
+                @forelse ($attemptTrend as $courseTrend)
+                    <p>{{ $courseTrend['course']->name }} — terbaru: {{ $courseTrend['nilai_terbaru'] !== null ? $courseTrend['nilai_terbaru'].'%' : 'Belum ada nilai' }}, tertinggi: {{ $courseTrend['nilai_tertinggi'] !== null ? $courseTrend['nilai_tertinggi'].'%' : 'Belum ada nilai' }}, selisih: {{ $courseTrend['selisih_terhadap_sebelumnya'] !== null ? $courseTrend['selisih_terhadap_sebelumnya'].'%' : 'Belum tersedia' }}</p>
+                    @foreach ($courseTrend['attempts'] as $attempt)
+                        <p>{{ $attempt['quiz_title'] }} — {{ $attempt['score'] !== null ? $attempt['score'].'%' : 'Belum dinilai' }} — {{ $attempt['created_at']?->format('d-m-Y') }}</p>
+                    @endforeach
+                @empty
+                    <p>Belum ada data percobaan.</p>
+                @endforelse
+                <h2 class="mt-4 font-semibold">Performa per Kuis</h2>
+                @forelse ($quizPerformance as $performance)
+                    <p>{{ $performance['quiz']->title }} — terbaik: {{ $performance['nilai_terbaik'] !== null ? $performance['nilai_terbaik'].'%' : 'Belum dinilai' }}, terbaru: {{ $performance['nilai_terbaru'] !== null ? $performance['nilai_terbaru'].'%' : 'Belum dinilai' }}, percobaan: {{ $performance['jumlah_percobaan'] }}</p>
+                @empty
+                    <p>Belum ada performa kuis.</p>
+                @endforelse
+                <h2 class="mt-4 font-semibold">Alasan Rekomendasi</h2>
+                @forelse ($recommendationReasons as $reason)
+                    <p>{{ $reason['text'] }}</p>
+                @empty
+                    <p>Belum ada rekomendasi.</p>
+                @endforelse
             </div>
 
             @forelse ($analysis as $courseData)

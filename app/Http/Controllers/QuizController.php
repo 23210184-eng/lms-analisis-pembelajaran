@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Course;
 use App\Models\Quiz;
 use App\Models\QuizAttempt;
+use App\Services\LearningAnalysisService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -201,21 +202,32 @@ class QuizController extends Controller
             ->route('mahasiswa.quizzes.result', $attempt);
     }
 
-    public function history(): View
+    public function history(Request $request): View
     {
+        $course = $request->filled('course') ? Course::findOrFail($request->integer('course')) : null;
+        if ($course !== null) {
+            $this->authorize('view', $course);
+        }
+
         $attempts = QuizAttempt::where('student_id', Auth::id())
+            ->when($course !== null, fn ($query) => $query->whereHas('quiz', fn ($quiz) => $quiz->where('course_id', $course->id)))
             ->with('quiz')
             ->latest()
             ->paginate(15)
             ->withQueryString();
 
+        $courses = Course::query()
+            ->whereHas('enrollments', fn ($query) => $query->where('student_id', Auth::id()))
+            ->orderBy('name')
+            ->get();
+
         return view(
             'mahasiswa.quizzes.history',
-            compact('attempts')
+            compact('attempts', 'course', 'courses')
         );
     }
 
-    public function result(QuizAttempt $attempt): View
+    public function result(QuizAttempt $attempt, LearningAnalysisService $analysis): View
     {
         $this->authorize('view', $attempt);
 
@@ -232,6 +244,7 @@ class QuizController extends Controller
             ->count();
 
         $wrongCount = $totalQuestions - $correctCount;
+        $competencySummary = $analysis->attemptCompetencySummary($attempt);
 
         return view(
             'mahasiswa.quizzes.result',
@@ -239,7 +252,8 @@ class QuizController extends Controller
                 'attempt',
                 'totalQuestions',
                 'correctCount',
-                'wrongCount'
+                'wrongCount',
+                'competencySummary'
             )
         );
     }

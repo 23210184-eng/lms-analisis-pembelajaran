@@ -12,6 +12,7 @@ use App\Models\QuizAttempt;
 use App\Models\User;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Pagination\Paginator;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
 class LearningAnalysisService
@@ -27,6 +28,159 @@ class LearningAnalysisService
             'mastered' => (int) config('lms.mastery.mastered'),
             'practice' => (int) config('lms.mastery.practice'),
         ];
+    }
+
+    /**
+     * @return Collection<int, array{course: Course, attempts: Collection<int, array{quiz_title: string, score: int|null, created_at: Carbon|null}>, nilai_terbaru: int|null, nilai_tertinggi: int|null, selisih_terhadap_sebelumnya: int|null}>
+     */
+    public function attemptTrend(User $student): Collection
+    {
+        $courses = Course::query()
+            ->whereHas('enrollments', fn ($query) => $query->where('student_id', $student->id))
+            ->with(['quizzes.attempts' => fn ($query) => $query->where('student_id', $student->id)->orderBy('created_at')])
+            ->orderBy('name')
+            ->get();
+
+        return $courses->map(function (Course $course): array {
+            $attempts = $course->quizzes
+                ->flatMap(fn (Quiz $quiz) => $quiz->attempts->map(fn (QuizAttempt $attempt) => [
+                    'quiz_title' => $quiz->title,
+                    'score' => $attempt->score,
+                    'created_at' => $attempt->created_at,
+                    '_id' => $attempt->id,
+                ]))
+                ->sortBy(fn (array $attempt) => [$attempt['created_at']?->timestamp, $attempt['_id']])
+                ->values();
+
+            $scores = $attempts->pluck('score');
+            $previousScore = $scores->count() >= 2 ? $scores->values()->get($scores->count() - 2) : null;
+            $latestScore = $scores->last();
+            $gradedScores = $scores->filter(fn ($score) => $score !== null);
+
+            return [
+                'course' => $course,
+                'attempts' => $attempts->map(fn (array $attempt) => collect($attempt)->except('_id')),
+                'nilai_terbaru' => $latestScore,
+                'nilai_tertinggi' => $gradedScores->isNotEmpty() ? $gradedScores->max() : null,
+                'selisih_terhadap_sebelumnya' => $previousScore !== null && $latestScore !== null ? $latestScore - $previousScore : null,
+            ];
+        });
+    }
+
+    /** @return Collection<int, array{quiz: Quiz, nilai_terbaik: int|null, nilai_terbaru: int|null, jumlah_percobaan: int}> */
+    public function quizPerformance(User $student): Collection
+    {
+        $attempts = QuizAttempt::query()
+            ->join('quizzes', 'quizzes.id', '=', 'quiz_attempts.quiz_id')
+            ->join('enrollments', function ($join) use ($student) {
+                $join->on('enrollments.course_id', '=', 'quizzes.course_id')
+                    ->where('enrollments.student_id', '=', $student->id);
+            })
+            ->where('quiz_attempts.student_id', $student->id)
+            ->orderBy('quiz_attempts.created_at')
+            ->orderBy('quiz_attempts.id')
+            ->get([
+                'quiz_attempts.id',
+                'quiz_attempts.quiz_id',
+                'quiz_attempts.score',
+                'quiz_attempts.created_at',
+                'quizzes.title as quiz_title',
+                'quizzes.course_id as quiz_course_id',
+            ]);
+
+        return $attempts->groupBy('quiz_id')->map(function (Collection $items): array {
+            $scores = $items->pluck('score')->filter(fn ($score) => $score !== null);
+
+            return [
+                'quiz' => $this->quizFromAttemptRow($items->first()),
+                'nilai_terbaik' => $scores->isNotEmpty() ? $scores->max() : null,
+                'nilai_terbaru' => $items->last()->score,
+                'jumlah_percobaan' => $items->count(),
+            ];
+        })->values();
+    }
+
+    protected function quizFromAttemptRow(object $attempt): Quiz
+    {
+        $quiz = new Quiz;
+        $quiz->setRawAttributes([
+            'id' => $attempt->quiz_id,
+            'title' => $attempt->quiz_title,
+            'course_id' => $attempt->quiz_course_id,
+        ]);
+
+        return $quiz;
+    }
+
+    /** @return array{terkuat: array|null, terlemah: array|null} */
+    public function competencyExtremes(User $student, ?Course $course = null): array
+    {
+        $items = $this->competencyBreakdown($student, $course)->sortBy(fn (array $item) => [$item['percentage'], $item['competency']->name])->values();
+
+        if ($items->isEmpty()) {
+            return ['terkuat' => null, 'terlemah' => null];
+        }
+
+        $terlemah = $items->first();
+        $terkuat = $items->sortBy(fn (array $item) => [-$item['percentage'], $item['competency']->name])->first();
+
+        return ['terkuat' => $terkuat, 'terlemah' => $terlemah];
+    }
+
+    /** @return Collection<int, array{competency: Competency, text: string}> */
+    public function recommendationReasons(User $student): Collection
+    {
+        $threshold = (int) config('lms.mastery.mastered');
+
+        return $this->competencyBreakdown($student)
+            ->filter(fn (array $item) => $item['percentage'] < $threshold)
+            ->map(fn (array $item) => [
+                'competency' => $item['competency'],
+                'text' => sprintf('Penguasaan %s %d%%, di bawah ambang %d%%', $item['competency']->name, $item['percentage'], $threshold),
+            ])
+            ->values();
+    }
+
+    /** @return array{rata_rata_nilai_kuis: int|null, penguasaan_kompetensi: int|null} */
+    public function dashboardMetrics(User $student): array
+    {
+        $scores = QuizAttempt::query()
+            ->where('student_id', $student->id)
+            ->whereNotNull('score')
+            ->whereHas('quiz.course.enrollments', fn ($query) => $query->where('student_id', $student->id))
+            ->pluck('score');
+        $breakdown = $this->competencyBreakdown($student);
+        $masteredCount = $breakdown
+            ->where('status', config('lms.status_labels.mastered'))
+            ->count();
+
+        return [
+            'rata_rata_nilai_kuis' => $scores->isNotEmpty() ? (int) round($scores->avg()) : null,
+            'penguasaan_kompetensi' => $breakdown->isNotEmpty() ? $masteredCount : null,
+        ];
+    }
+
+    /** @return Collection<int, array{competency: Competency, jumlah_jawaban: int, jawaban_benar: int, persentase: int}> */
+    public function attemptCompetencySummary(QuizAttempt $attempt): Collection
+    {
+        $answers = Answer::query()
+            ->with('question.competency')
+            ->where('quiz_attempt_id', $attempt->id)
+            ->get()
+            ->filter(fn (Answer $answer) => $answer->question?->competency !== null);
+
+        return $answers->groupBy(fn (Answer $answer) => $answer->question->competency->id)
+            ->map(function (Collection $items): array {
+                $total = $items->count();
+                $correct = $items->where('is_correct', true)->count();
+
+                return [
+                    'competency' => $items->first()->question->competency,
+                    'jumlah_jawaban' => $total,
+                    'jawaban_benar' => $correct,
+                    'persentase' => (int) round(($correct / $total) * 100),
+                ];
+            })->values();
     }
 
     /**
@@ -481,7 +635,7 @@ class LearningAnalysisService
             'weakest_competencies' => $weakestCompetencies,
             'recommendations' => $recommendations,
             'status_distribution' => $statusDistribution,
-            'attempt_trend' => $this->attemptTrend($attempts),
+            'attempt_trend' => $this->lecturerAttemptTrend($attempts),
         ];
     }
 
@@ -1185,7 +1339,7 @@ class LearningAnalysisService
      * @param  Collection<int, QuizAttempt>  $attempts
      * @return Collection<int, array{label: string, count: int}>
      */
-    protected function attemptTrend(Collection $attempts): Collection
+    protected function lecturerAttemptTrend(Collection $attempts): Collection
     {
         $start = now()->subDays(13)->startOfDay();
 

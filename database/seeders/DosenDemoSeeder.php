@@ -23,6 +23,10 @@ class DosenDemoSeeder extends Seeder
      */
     public function run(): void
     {
+        if (app()->isProduction()) {
+            throw new \RuntimeException('DosenDemoSeeder hanya boleh dijalankan di environment non-production.');
+        }
+
         $lecturer = User::updateOrCreate(
             ['email' => 'budi@lms.test'],
             [
@@ -77,13 +81,13 @@ class DosenDemoSeeder extends Seeder
                     'fajar@lms.test',
                 ],
                 'patterns' => [
-                    'andi@lms.test' => [[3, 3, 3], [3, 3, 2]],
+                    'andi@lms.test' => [[1, 1, 1], [3, 3, 2]],
                     'bunga@lms.test' => [[2, 2, 2], [2, 3, 2]],
                     'citra@lms.test' => [[1, 1, 1], [0, 1, 0]],
                     'dimas@lms.test' => [[3, 3, 3], [3, 3, 1]],
                     'eka@lms.test' => [[2, 2, 1], [2, 2, 2]],
                 ],
-                'ungraded' => ['citra@lms.test'],
+                'ungraded' => ['andi@lms.test', 'citra@lms.test'],
             ],
             [
                 'code' => 'DEMO102',
@@ -106,7 +110,7 @@ class DosenDemoSeeder extends Seeder
                     'hana@lms.test',
                 ],
                 'patterns' => [
-                    'andi@lms.test' => [[3, 3, 3], [3, 3, 3]],
+                    'andi@lms.test' => [[3, 3, 3], [1, 2, 2]],
                     'bunga@lms.test' => [[2, 2, 3], [2, 2, 2]],
                     'eka@lms.test' => [[1, 2, 2], [2, 1, 2]],
                     'gita@lms.test' => [[2, 2, 2], [3, 2, 2]],

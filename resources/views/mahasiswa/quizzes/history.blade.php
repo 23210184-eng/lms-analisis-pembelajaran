@@ -18,6 +18,16 @@
                 <p class="mt-2 text-gray-600 dark:text-gray-400">
                     Berikut adalah riwayat pengerjaan kuis yang telah kamu lakukan.
                 </p>
+                <form method="GET" action="{{ route('mahasiswa.quizzes.history') }}">
+                    <label for="course">Filter mata kuliah</label>
+                    <select id="course" name="course">
+                        <option value="">Semua mata kuliah</option>
+                        @foreach ($courses as $availableCourse)
+                            <option value="{{ $availableCourse->id }}" @selected($course?->is($availableCourse))>{{ $availableCourse->name }}</option>
+                        @endforeach
+                    </select>
+                    <button type="submit">Terapkan</button>
+                </form>
 
                 <div class="mt-6 overflow-x-auto">
 
@@ -72,7 +82,7 @@
                                         </td>
 
                                         <td class="p-3 font-semibold text-gray-900 dark:text-gray-100">
-                                            {{ $attempt->score }}
+                                            {{ $attempt->score ?? 'Belum dinilai' }}
                                         </td>
 
                                         <td class="p-3 text-gray-600 dark:text-gray-400">

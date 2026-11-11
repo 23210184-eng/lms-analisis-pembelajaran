@@ -28,11 +28,20 @@
                         </p>
 
                         <p class="text-5xl font-bold text-blue-600 mt-2">
-                            {{ $attempt->score }}
+                            {{ $attempt->score ?? 'Belum dinilai' }}
                         </p>
 
                     </div>
 
+                </div>
+
+                <div class="mt-8">
+                    <h2 class="text-lg font-semibold">Ringkasan per Kompetensi</h2>
+                    @forelse ($competencySummary as $item)
+                        <p>{{ $item['competency']->name }}: {{ $item['jawaban_benar'] }}/{{ $item['jumlah_jawaban'] }} ({{ $item['persentase'] }}%)</p>
+                    @empty
+                        <p>Belum ada data kompetensi untuk percobaan ini.</p>
+                    @endforelse
                 </div>
 
                 <div class="grid grid-cols-3 gap-4 mt-10">

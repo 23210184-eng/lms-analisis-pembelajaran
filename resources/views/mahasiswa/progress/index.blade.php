@@ -20,6 +20,20 @@
                     pengerjaan kuis. Diurutkan dari kompetensi yang paling perlu
                     ditingkatkan.
                 </p>
+                <p>Mata kuliah: {{ $course?->name ?? 'Semua mata kuliah' }}</p>
+                <form method="GET" action="{{ route('mahasiswa.progress') }}">
+                    <label for="course">Filter mata kuliah</label>
+                    <select id="course" name="course">
+                        <option value="">Semua mata kuliah</option>
+                        @foreach ($courses as $availableCourse)
+                            <option value="{{ $availableCourse->id }}" @selected($course?->is($availableCourse))>{{ $availableCourse->name }}</option>
+                        @endforeach
+                    </select>
+                    <button type="submit">Terapkan</button>
+                </form>
+                @foreach (['terkuat' => 'Kompetensi terkuat', 'terlemah' => 'Kompetensi terlemah'] as $key => $label)
+                    <p>{{ $label }}: {{ $extremes[$key] ? $extremes[$key]['competency']->name.' '.$extremes[$key]['percentage'].'%' : 'Belum ada data' }}</p>
+                @endforeach
 
                 <div class="mt-6 space-y-4">
 
