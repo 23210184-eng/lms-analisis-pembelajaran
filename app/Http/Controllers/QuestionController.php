@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\UpdateQuestionRequest;
 use App\Models\Course;
 use App\Models\Question;
 use App\Models\Quiz;
@@ -79,19 +80,11 @@ class QuestionController extends Controller
     /**
      * Update the specified resource in storage.
      */
-    public function update(Request $request, Course $course, Quiz $quiz, Question $question): RedirectResponse
+    public function update(UpdateQuestionRequest $request, Course $course, Quiz $quiz, Question $question): RedirectResponse
     {
         $this->authorize('manage', $course);
 
-        $validated = $request->validate([
-            'competency_id' => [
-                'required',
-                Rule::exists('competencies', 'id')->where('course_id', $course->id),
-            ],
-            'question' => 'required|string',
-        ]);
-
-        $question->update($validated);
+        $question->update($request->validated());
 
         return redirect()
             ->route('courses.quizzes.questions.index', [

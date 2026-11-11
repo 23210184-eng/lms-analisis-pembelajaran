@@ -59,6 +59,12 @@
                                 </span>
                             </span>
                         </label>
+
+                        @error('is_correct')
+                            <p id="is-correct-error" class="mt-2 text-sm text-red-600 dark:text-red-400">
+                                {{ $message }}
+                            </p>
+                        @enderror
                     </div>
 
                     <div class="flex flex-wrap items-center gap-3">

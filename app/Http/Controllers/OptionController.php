@@ -2,12 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\StoreOptionRequest;
+use App\Http\Requests\UpdateOptionRequest;
 use App\Models\Course;
 use App\Models\Option;
 use App\Models\Question;
 use App\Models\Quiz;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 
 class OptionController extends Controller
@@ -48,15 +50,11 @@ class OptionController extends Controller
     /**
      * Store a newly created resource in storage.
      */
-    public function store(Request $request, Course $course, Quiz $quiz, Question $question): RedirectResponse
+    public function store(StoreOptionRequest $request, Course $course, Quiz $quiz, Question $question): RedirectResponse
     {
         $this->authorize('manage', $course);
 
-        $validated = $request->validate([
-            'option' => 'required|string|max:255',
-            'is_correct' => 'nullable|boolean',
-        ]);
-
+        $validated = $request->validated();
         $validated['is_correct'] = $request->boolean('is_correct');
 
         $question->options()->create($validated);
@@ -94,16 +92,12 @@ class OptionController extends Controller
         ));
     }
 
-    public function update(Request $request, Course $course, Quiz $quiz, Question $question, Option $option): RedirectResponse
+    public function update(UpdateOptionRequest $request, Course $course, Quiz $quiz, Question $question, Option $option): RedirectResponse
     {
         abort_unless($option->question_id === $question->id, 404);
         $this->authorize('manage', $course);
 
-        $validated = $request->validate([
-            'option' => 'required|string|max:255',
-            'is_correct' => 'nullable|boolean',
-        ]);
-
+        $validated = $request->validated();
         $validated['is_correct'] = $request->boolean('is_correct');
 
         $option->update($validated);
@@ -130,6 +124,16 @@ class OptionController extends Controller
                     'question' => $question->id,
                 ])
                 ->with('error', 'Pilihan jawaban tidak dapat dihapus karena sudah dipilih pada riwayat pengerjaan mahasiswa.');
+        }
+
+        if (Gate::denies('delete', $option)) {
+            return redirect()
+                ->route('courses.quizzes.questions.options.index', [
+                    'course' => $course->id,
+                    'quiz' => $quiz->id,
+                    'question' => $question->id,
+                ])
+                ->with('error', 'Pilihan jawaban tidak dapat dihapus karena kuis sudah memiliki riwayat pengerjaan mahasiswa.');
         }
 
         $option->delete();
