@@ -14,6 +14,10 @@ class UserSeeder extends Seeder
      */
     public function run(): void
     {
+        if (app()->isProduction()) {
+            throw new \RuntimeException('UserSeeder berisi akun demo dan tidak boleh dijalankan di environment production.');
+        }
+
         $password = Hash::make('password');
 
         $dosens = [
