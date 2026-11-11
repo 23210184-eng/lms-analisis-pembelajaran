@@ -15,14 +15,14 @@ return new class extends Migration
             $table->id();
 
             $table->foreignId('quiz_id')
-            ->constrained('quizzes')
-            ->onDelete('cascade');
+                ->constrained('quizzes')
+                ->onDelete('cascade');
 
-        $table->foreignId('competency_id')
-            ->constrained('competencies')
-            ->onDelete('cascade');
+            $table->foreignId('competency_id')
+                ->constrained('competencies')
+                ->onDelete('cascade');
 
-        $table->text('question');
+            $table->text('question');
 
             $table->timestamps();
         });

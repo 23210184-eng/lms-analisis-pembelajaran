@@ -31,9 +31,14 @@ class CourseController extends Controller
             return view('courses.index', compact('summaries'));
         }
 
-        $courses = Course::with('lecturer')->latest()->get();
+        $courses = Course::with('lecturer')
+            ->latest()
+            ->paginate(15)
+            ->withQueryString();
 
-        $enrolledCourseIds = Enrollment::where('student_id', $user->id)
+        $enrolledCourseIds = Enrollment::query()
+            ->where('student_id', $user->id)
+            ->whereIn('course_id', $courses->pluck('id'))
             ->pluck('course_id')
             ->all();
 

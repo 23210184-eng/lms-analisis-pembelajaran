@@ -24,12 +24,12 @@ class Course extends Model
     {
         return $this->hasMany(Enrollment::class);
     }
-    
+
     public function competencies(): HasMany
     {
         return $this->hasMany(Competency::class);
     }
-    
+
     public function materials(): HasMany
     {
         return $this->hasMany(Material::class);
@@ -39,5 +39,4 @@ class Course extends Model
     {
         return $this->hasMany(Quiz::class);
     }
-    
 }

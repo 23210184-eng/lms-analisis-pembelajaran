@@ -63,30 +63,9 @@ class LearningAnalysisService
             })
             ->get();
 
-        return $answers
-            ->filter(fn (Answer $answer) => $answer->question?->competency)
-            ->groupBy(fn (Answer $answer) => $answer->question->competency->id)
-            ->map(function (Collection $items) {
-                /** @var Competency $competency */
-                $competency = $items->first()->question->competency;
+        [$materials, $quizzes] = $this->recommendationDataForAnswers($answers);
 
-                $total = $items->count();
-                $correct = $items->where('is_correct', true)->count();
-                $percentage = $total > 0 ? (int) round(($correct / $total) * 100) : 0;
-
-                return [
-                    'competency' => $competency,
-                    'course' => $competency->course,
-                    'total_questions' => $total,
-                    'correct_count' => $correct,
-                    'percentage' => $percentage,
-                    'status' => $this->statusFor($percentage),
-                    'recommended_materials' => $this->recommendedMaterials($competency, $percentage),
-                    'remedial_quiz' => $this->remedialQuizFor($competency),
-                ];
-            })
-            ->sortBy('percentage')
-            ->values();
+        return $this->buildCompetencyBreakdown($answers, $materials, $quizzes);
     }
 
     /**
@@ -102,8 +81,27 @@ class LearningAnalysisService
             ->orderBy('name')
             ->get();
 
-        return $courses->map(function (Course $course) use ($student) {
-            $competencies = $this->competencyBreakdown($student, $course);
+        $answers = Answer::query()
+            ->with(['question.competency.course'])
+            ->whereHas('quizAttempt', function ($query) use ($student) {
+                $query->where('student_id', $student->id)
+                    ->whereNotNull('score');
+            })
+            ->get();
+
+        [$materials, $quizzes] = $this->recommendationDataForAnswers($answers);
+
+        $answersByCourse = $answers
+            ->filter(fn (Answer $answer) => $answer->question?->competency)
+            ->groupBy(fn (Answer $answer) => $answer->question->competency->course_id);
+
+        return $courses->map(function (Course $course) use ($answersByCourse, $materials, $quizzes) {
+            $competencies = $this->buildCompetencyBreakdown(
+                $answersByCourse->get($course->id, collect()),
+                $materials,
+                $quizzes
+            );
+
             $average = $competencies->avg('percentage');
 
             return [
@@ -113,6 +111,103 @@ class LearningAnalysisService
                 'weakest' => $competencies->first(),
             ];
         });
+    }
+
+    /**
+     * Muat materi rekomendasi dan kuis remedial sekali untuk semua kompetensi.
+     *
+     * @param  Collection<int, Answer>  $answers
+     * @return array{0: Collection<int, Collection<int, Material>>, 1: Collection<int, Quiz>}
+     */
+    protected function recommendationDataForAnswers(Collection $answers): array
+    {
+        $competencies = $answers
+            ->map(fn (Answer $answer) => $answer->question?->competency)
+            ->filter()
+            ->unique('id')
+            ->keyBy('id');
+
+        if ($competencies->isEmpty()) {
+            return [collect(), collect()];
+        }
+
+        $competencyIds = $competencies->keys()->all();
+
+        $materials = Material::query()
+            ->whereIn('competency_id', $competencyIds)
+            ->orderByDesc('created_at')
+            ->get()
+            ->groupBy('competency_id');
+
+        $quizzes = collect();
+
+        Quiz::query()
+            ->whereHas('questions', fn ($query) => $query->whereIn('competency_id', $competencyIds))
+            ->with(['questions:id,quiz_id,competency_id'])
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->get()
+            ->each(function (Quiz $quiz) use ($competencies, $quizzes) {
+                foreach ($quiz->questions as $question) {
+                    $competency = $competencies->get($question->competency_id);
+
+                    if ($competency === null || $quizzes->has($competency->id)) {
+                        continue;
+                    }
+
+                    if ($quiz->course_id !== $competency->course_id) {
+                        continue;
+                    }
+
+                    $quizzes->put($competency->id, $quiz);
+                }
+            });
+
+        return [$materials, $quizzes];
+    }
+
+    /**
+     * Bentuk analisis penguasaan per kompetensi dari jawaban yang sudah dimuat.
+     *
+     * @param  Collection<int, Answer>  $answers
+     * @param  Collection<int, Collection<int, Material>>  $materials
+     * @param  Collection<int, Quiz>  $quizzes
+     * @return Collection<int, array{competency: Competency, course: Course|null, total_questions: int, correct_count: int, percentage: int, status: string, recommended_materials: Collection<int, Material>, remedial_quiz: Quiz|null}>
+     */
+    protected function buildCompetencyBreakdown(Collection $answers, Collection $materials, Collection $quizzes): Collection
+    {
+        $masteredThreshold = $this->thresholds()['mastered'];
+
+        return $answers
+            ->filter(fn (Answer $answer) => $answer->question?->competency)
+            ->groupBy(fn (Answer $answer) => $answer->question->competency->id)
+            ->map(function (Collection $items) use ($materials, $quizzes, $masteredThreshold) {
+                /** @var Competency $competency */
+                $competency = $items->first()->question->competency;
+
+                $total = $items->count();
+                $correct = $items->where('is_correct', true)->count();
+                $percentage = $total > 0 ? (int) round(($correct / $total) * 100) : 0;
+
+                $recommendedMaterials = $percentage >= $masteredThreshold
+                    ? collect()
+                    : $materials->get($competency->id, collect())
+                        ->filter(fn (Material $material) => $material->course_id === $competency->course_id)
+                        ->values();
+
+                return [
+                    'competency' => $competency,
+                    'course' => $competency->course,
+                    'total_questions' => $total,
+                    'correct_count' => $correct,
+                    'percentage' => $percentage,
+                    'status' => $this->statusFor($percentage),
+                    'recommended_materials' => $recommendedMaterials,
+                    'remedial_quiz' => $quizzes->get($competency->id),
+                ];
+            })
+            ->sortBy('percentage')
+            ->values();
     }
 
     /**
@@ -1241,6 +1336,8 @@ class LearningAnalysisService
         return Quiz::query()
             ->where('course_id', $competency->course_id)
             ->whereHas('questions', fn ($query) => $query->where('competency_id', $competency->id))
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
             ->first();
     }
 }

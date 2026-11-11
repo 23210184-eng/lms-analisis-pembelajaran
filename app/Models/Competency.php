@@ -16,7 +16,7 @@ class Competency extends Model
     protected $fillable = [
         'course_id',
         'name',
-        'description'
+        'description',
     ];
 
     public function course(): BelongsTo

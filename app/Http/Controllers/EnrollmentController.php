@@ -12,11 +12,16 @@ class EnrollmentController extends Controller
 {
     public function index(): View
     {
-        $courses = Course::with('lecturer')->latest()->get();
+        $courses = Course::with('lecturer')
+            ->latest()
+            ->paginate(15)
+            ->withQueryString();
 
-        $enrolledCourseIds = Enrollment::where('student_id', Auth::id())
+        $enrolledCourseIds = Enrollment::query()
+            ->where('student_id', Auth::id())
+            ->whereIn('course_id', $courses->pluck('id'))
             ->pluck('course_id')
-            ->toArray();
+            ->all();
 
         return view('mahasiswa.courses.index', compact(
             'courses',

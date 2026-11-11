@@ -18,7 +18,7 @@ return new class extends Migration
                 ->onDelete('cascade');
 
             $table->string('option');
-        
+
             $table->boolean('is_correct')->default(false);
             $table->timestamps();
         });

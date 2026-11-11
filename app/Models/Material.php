@@ -8,11 +8,11 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class Material extends Model
 {
     protected $fillable = [
-    'course_id',
-    'competency_id',
-    'title',
-    'description',
-    'content',
+        'course_id',
+        'competency_id',
+        'title',
+        'description',
+        'content',
     ];
 
     public function course(): BelongsTo

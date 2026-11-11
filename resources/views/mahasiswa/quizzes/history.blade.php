@@ -102,6 +102,12 @@
 
                 </div>
 
+                @if ($attempts->hasPages())
+                    <div class="mt-6">
+                        {{ $attempts->links() }}
+                    </div>
+                @endif
+
                 <div class="mt-8">
 
                     <a

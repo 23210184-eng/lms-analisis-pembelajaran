@@ -8,6 +8,7 @@ use App\Models\QuizAttempt;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -143,55 +144,58 @@ class QuizController extends Controller
 
             $rules[$field] = [
                 'required',
-                Rule::exists('options', 'id')
-                    ->where('question_id', $question->id),
+                Rule::in($question->options->pluck('id')->all()),
             ];
 
             $messages[$field.'.required'] = 'Jawaban untuk soal nomor '.($index + 1).' wajib dipilih.';
-            $messages[$field.'.exists'] = 'Pilihan jawaban untuk soal nomor '.($index + 1).' tidak valid.';
+            $messages[$field.'.in'] = 'Pilihan jawaban untuk soal nomor '.($index + 1).' tidak valid.';
         }
 
         $request->validate($rules, $messages);
 
-        $attempt = QuizAttempt::create([
-            'quiz_id' => $quiz->id,
-            'student_id' => Auth::id(),
-        ]);
-
-        $correctCount = 0;
-
-        foreach ($quiz->questions as $question) {
-
-            $selectedOptionId = $request->input(
-                'question_'.$question->id
-            );
-
-            $option = $question->options()
-                ->whereKey($selectedOptionId)
-                ->firstOrFail();
-
-            $isCorrect = $option->is_correct;
-
-            $attempt->answers()->create([
-                'question_id' => $question->id,
-                'option_id' => $option->id,
-                'is_correct' => $isCorrect,
+        $attempt = DB::transaction(function () use ($quiz, $request) {
+            $attempt = QuizAttempt::create([
+                'quiz_id' => $quiz->id,
+                'student_id' => Auth::id(),
             ]);
 
-            if ($isCorrect) {
-                $correctCount++;
+            $correctCount = 0;
+
+            foreach ($quiz->questions as $question) {
+                $selectedOptionId = $request->input(
+                    'question_'.$question->id
+                );
+
+                $option = $question->options
+                    ->firstWhere('id', $selectedOptionId);
+
+                abort_if($option === null, 404);
+
+                $isCorrect = $option->is_correct;
+
+                $attempt->answers()->create([
+                    'question_id' => $question->id,
+                    'option_id' => $option->id,
+                    'is_correct' => $isCorrect,
+                ]);
+
+                if ($isCorrect) {
+                    $correctCount++;
+                }
             }
-        }
 
-        $totalQuestions = $quiz->questions->count();
+            $totalQuestions = $quiz->questions->count();
 
-        $score = $totalQuestions > 0
-            ? round(($correctCount / $totalQuestions) * 100)
-            : 0;
+            $score = $totalQuestions > 0
+                ? round(($correctCount / $totalQuestions) * 100)
+                : 0;
 
-        $attempt->update([
-            'score' => $score,
-        ]);
+            $attempt->update([
+                'score' => $score,
+            ]);
+
+            return $attempt;
+        });
 
         return redirect()
             ->route('mahasiswa.quizzes.result', $attempt);
@@ -202,7 +206,8 @@ class QuizController extends Controller
         $attempts = QuizAttempt::where('student_id', Auth::id())
             ->with('quiz')
             ->latest()
-            ->get();
+            ->paginate(15)
+            ->withQueryString();
 
         return view(
             'mahasiswa.quizzes.history',
@@ -218,7 +223,6 @@ class QuizController extends Controller
             'quiz',
             'answers.question.competency',
             'answers.question.options',
-            'answers.option',
         ]);
 
         $totalQuestions = $attempt->answers->count();
