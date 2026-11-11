@@ -12,7 +12,7 @@ class StoreCourseRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        return $this->user()?->role === 'dosen';
+        return $this->user()?->isDosen() ?? false;
     }
 
     /**

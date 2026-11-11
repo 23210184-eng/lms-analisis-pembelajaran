@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\UserRole;
 use App\Http\Controllers\AnalysisController;
 use App\Http\Controllers\CompetencyController;
 use App\Http\Controllers\CourseController;
@@ -24,7 +25,10 @@ Route::get('/', function () {
 });
 
 Route::get('/dashboard', function () {
-    if (Auth::user()?->role === 'dosen') {
+    // Keep flash messages alive for the role dashboard this redirect leads to.
+    session()->reflash();
+
+    if (Auth::user()?->isDosen()) {
         return redirect()->route('dosen.dashboard');
     }
 
@@ -33,12 +37,12 @@ Route::get('/dashboard', function () {
 
 // Student dashboard
 Route::get('/mahasiswa/dashboard', [StudentDashboardController::class, 'index'])
-    ->middleware(['auth', 'verified', 'role:mahasiswa'])
+    ->middleware(['auth', 'verified', 'role:'.UserRole::Mahasiswa->value])
     ->name('mahasiswa.dashboard');
 
 // Lecturer dashboard
 Route::get('/dosen/dashboard', [LecturerDashboardController::class, 'index'])
-    ->middleware(['auth', 'verified', 'role:dosen'])
+    ->middleware(['auth', 'verified', 'role:'.UserRole::Dosen->value])
     ->name('dosen.dashboard');
 
 Route::middleware('auth')->group(function () {
@@ -61,7 +65,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
 });
 
 // Management routes remain restricted to the lecturer who owns the course.
-Route::middleware(['auth', 'verified', 'role:dosen', 'course.owner'])->group(function () {
+Route::middleware(['auth', 'verified', 'role:'.UserRole::Dosen->value, 'course.owner'])->group(function () {
     Route::resource('courses', CourseController::class)->except(['index', 'show']);
 
     Route::get('courses/{course}/students', [CourseStudentController::class, 'index'])
@@ -85,7 +89,7 @@ Route::middleware(['auth', 'verified', 'role:dosen', 'course.owner'])->group(fun
     Route::get('/dosen/content', [ContentController::class, 'index'])->name('dosen.content.index');
 });
 
-Route::middleware(['auth', 'verified', 'role:mahasiswa'])->group(function () {
+Route::middleware(['auth', 'verified', 'role:'.UserRole::Mahasiswa->value])->group(function () {
     Route::get('mahasiswa/courses', [EnrollmentController::class, 'index'])
         ->name('mahasiswa.courses.index');
 

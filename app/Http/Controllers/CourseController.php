@@ -24,7 +24,7 @@ class CourseController extends Controller
         /** @var User $user */
         $user = Auth::user();
 
-        if ($user->role === 'dosen') {
+        if ($user->isDosen()) {
             $courses = $user->courses()->latest()->get();
             $summaries = $this->analysis->lecturerCourseSummaries($courses);
 
@@ -70,7 +70,7 @@ class CourseController extends Controller
 
         $this->authorize('view', $course);
 
-        if ($user->role === 'dosen') {
+        if ($user->isDosen()) {
             $summary = $this->analysis->lecturerCourseSummaries(collect([$course]))->first();
             $competencies = $this->analysis->classCompetencyBreakdown($course);
 

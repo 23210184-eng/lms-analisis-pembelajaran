@@ -10,11 +10,11 @@ class CoursePolicy
 {
     public function view(User $user, Course $course): bool
     {
-        if ($user->role === 'dosen') {
+        if ($user->isDosen()) {
             return $course->lecturer_id === $user->id;
         }
 
-        if ($user->role !== 'mahasiswa') {
+        if (! $user->isMahasiswa()) {
             return false;
         }
 
@@ -26,7 +26,7 @@ class CoursePolicy
 
     public function manage(User $user, Course $course): bool
     {
-        return $user->role === 'dosen' && $course->lecturer_id === $user->id;
+        return $user->isDosen() && $course->lecturer_id === $user->id;
     }
 
     public function viewStudents(User $user, Course $course): bool

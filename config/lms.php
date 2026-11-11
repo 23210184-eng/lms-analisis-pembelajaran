@@ -31,4 +31,18 @@ return [
         'not_mastered' => 'Belum Dikuasai',
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Kode Undangan Dosen
+    |--------------------------------------------------------------------------
+    |
+    | Kode rahasia yang memungkinkan pendaftaran akun dosen dari halaman
+    | registrasi publik. Jika kosong, registrasi dosen dinonaktifkan
+    | sepenuhnya dan akun dosen hanya bisa dibuat lewat perintah
+    | artisan "lms:create-lecturer".
+    |
+    */
+
+    'lecturer_invite_code' => env('LMS_LECTURER_INVITE_CODE'),
+
 ];

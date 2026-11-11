@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\LoginRequest;
+use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -28,6 +29,18 @@ class AuthenticatedSessionController extends Controller
 
         $request->session()->regenerate();
 
+        /** @var User $user */
+        $user = $request->user();
+
+        $intended = $request->session()->get('url.intended');
+
+        if ($intended !== null && $this->intendedBelongsToAnotherRole($user, $intended)) {
+            $request->session()->forget('url.intended');
+
+            return redirect(route('dashboard', absolute: false))
+                ->with('status', 'Anda masuk sebagai '.$user->roleLabel());
+        }
+
         return redirect()->intended(route('dashboard', absolute: false));
     }
 
@@ -43,5 +56,21 @@ class AuthenticatedSessionController extends Controller
         $request->session()->regenerateToken();
 
         return redirect('/');
+    }
+
+    /**
+     * Periksa apakah URL yang diminta sebelum login hanya boleh diakses
+     * oleh peran lain (misalnya mahasiswa membuka /dosen/... atau
+     * dosen membuka /mahasiswa/...).
+     */
+    private function intendedBelongsToAnotherRole(User $user, string $intended): bool
+    {
+        $path = parse_url($intended, PHP_URL_PATH) ?: '';
+
+        if ($user->isDosen()) {
+            return str_starts_with($path, '/mahasiswa/');
+        }
+
+        return str_starts_with($path, '/dosen/');
     }
 }

@@ -11,7 +11,7 @@ class QuizPolicy
 {
     public function take(User $user, Quiz $quiz): bool
     {
-        if ($user->role !== 'mahasiswa') {
+        if (! $user->isMahasiswa()) {
             return false;
         }
 
@@ -23,7 +23,7 @@ class QuizPolicy
 
     public function manage(User $user, Quiz $quiz): bool
     {
-        if ($user->role !== 'dosen') {
+        if (! $user->isDosen()) {
             return false;
         }
 

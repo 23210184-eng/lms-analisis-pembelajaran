@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Enums\UserRole;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
@@ -26,7 +27,7 @@ class UserSeeder extends Seeder
                 [
                     'name' => $dosen['name'],
                     'password' => $password,
-                    'role' => 'dosen',
+                    'role' => UserRole::Dosen->value,
                     'email_verified_at' => now(),
                 ]
             );
@@ -46,7 +47,7 @@ class UserSeeder extends Seeder
                 [
                     'name' => $mahasiswa['name'],
                     'password' => $password,
-                    'role' => 'mahasiswa',
+                    'role' => UserRole::Mahasiswa->value,
                     'email_verified_at' => now(),
                 ]
             );

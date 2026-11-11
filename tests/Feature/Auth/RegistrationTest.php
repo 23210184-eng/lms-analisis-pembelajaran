@@ -22,12 +22,14 @@ test('new users can register', function () {
 });
 
 test('users can register as dosen', function () {
+    config(['lms.lecturer_invite_code' => 'kode-undangan-uji']);
+
     $this->post('/register', [
         'name' => 'Test Dosen',
         'email' => 'dosen@example.com',
         'password' => '1234',
         'password_confirmation' => '1234',
-        'role' => 'dosen',
+        'lecturer_invite_code' => 'kode-undangan-uji',
     ]);
 
     $this->assertAuthenticated();

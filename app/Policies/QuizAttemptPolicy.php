@@ -9,6 +9,6 @@ class QuizAttemptPolicy
 {
     public function view(User $user, QuizAttempt $quizAttempt): bool
     {
-        return $user->role === 'mahasiswa' && $quizAttempt->student_id === $user->id;
+        return $user->isMahasiswa() && $quizAttempt->student_id === $user->id;
     }
 }

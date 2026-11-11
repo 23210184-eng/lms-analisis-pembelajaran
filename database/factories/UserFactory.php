@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Enums\UserRole;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Facades\Hash;
@@ -29,7 +30,7 @@ class UserFactory extends Factory
             'email' => fake()->unique()->safeEmail(),
             'email_verified_at' => now(),
             'password' => static::$password ??= Hash::make('password'),
-            'role' => 'mahasiswa',
+            'role' => UserRole::Mahasiswa->value,
             'remember_token' => Str::random(10),
         ];
     }
@@ -50,7 +51,7 @@ class UserFactory extends Factory
     public function dosen(): static
     {
         return $this->state(fn (array $attributes) => [
-            'role' => 'dosen',
+            'role' => UserRole::Dosen->value,
         ]);
     }
 
@@ -60,7 +61,7 @@ class UserFactory extends Factory
     public function mahasiswa(): static
     {
         return $this->state(fn (array $attributes) => [
-            'role' => 'mahasiswa',
+            'role' => UserRole::Mahasiswa->value,
         ]);
     }
 }

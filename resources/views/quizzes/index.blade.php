@@ -1,4 +1,4 @@
-@php($isLecturer = Auth::user()?->role === 'dosen')
+@php($isLecturer = Auth::user()?->isDosen())
 
 <x-app-layout>
     <x-slot name="header">

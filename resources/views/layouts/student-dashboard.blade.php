@@ -93,6 +93,9 @@
                         <div class="min-w-0">
                             <p class="truncate text-sm font-semibold text-gray-900 dark:text-white">{{ Auth::user()->name }}</p>
                             <p class="truncate text-xs text-gray-500 dark:text-gray-400">{{ Auth::user()->email }}</p>
+                            <span class="mt-0.5 inline-flex w-fit items-center rounded-full bg-indigo-100 px-2 py-0.5 text-[11px] font-semibold text-indigo-700 dark:bg-indigo-900/50 dark:text-indigo-300">
+                                {{ Auth::user()->roleLabel() }}
+                            </span>
                         </div>
                     </div>
 
@@ -130,6 +133,12 @@
                 </header>
 
                 <main class="p-4 sm:p-6 lg:p-8">
+                    @if (session('status'))
+                        <div class="mb-6 rounded-lg border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm font-medium text-indigo-800 dark:border-indigo-800 dark:bg-indigo-900/40 dark:text-indigo-200" role="status">
+                            {{ session('status') }}
+                        </div>
+                    @endif
+
                     {{ $slot }}
                 </main>
             </div>

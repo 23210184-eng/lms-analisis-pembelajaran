@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Enums\UserRole;
 use App\Models\Competency;
 use App\Models\Course;
 use App\Models\Enrollment;
@@ -27,7 +28,7 @@ class DosenDemoSeeder extends Seeder
             [
                 'name' => 'Dr. Budi Santoso, M.Kom',
                 'password' => Hash::make('password'),
-                'role' => 'dosen',
+                'role' => UserRole::Dosen->value,
                 'email_verified_at' => now(),
             ]
         );
@@ -48,7 +49,7 @@ class DosenDemoSeeder extends Seeder
             [
                 'name' => $name,
                 'password' => Hash::make('password'),
-                'role' => 'mahasiswa',
+                'role' => UserRole::Mahasiswa->value,
                 'email_verified_at' => now(),
             ]
         ))->keyBy('email');
