@@ -152,9 +152,9 @@
 
                 <main class="p-4 sm:p-6 lg:p-8">
                     @if (session('status'))
-                        <div class="mb-6 rounded-xl border border-[#DDE5E1] bg-[#DDF1EC] px-4 py-3 text-sm font-medium text-[#0B5D51]" role="status">
+                        <x-alert variant="success" class="mb-6" dismissible>
                             {{ session('status') }}
-                        </div>
+                        </x-alert>
                     @endif
 
                     {{ $slot }}

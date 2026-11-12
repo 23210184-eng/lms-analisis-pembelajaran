@@ -1,190 +1,164 @@
-<x-app-layout>
+<x-student-dashboard-layout>
+    @php
+        $competencyItems = $analysis->flatMap(fn (array $courseData) => $courseData['competencies'])->sortBy('percentage')->values();
+        $strongestCompetency = $competencyItems->sortByDesc('percentage')->first();
+        $weakestCompetency = $competencyItems->first();
+    @endphp
+    <div class="mx-auto max-w-[1400px] space-y-5">
+        <x-page-header title="Analisis Belajar" subtitle="Pantau tren nilai dan capaian kompetensi kamu.">
+            <x-slot name="actions">
+                <x-button variant="secondary" :href="route('mahasiswa.analysis').'#rekomendasi'">Rekomendasi</x-button>
+                <x-button variant="secondary" :href="route('mahasiswa.progress')">Lihat capaian per kompetensi</x-button>
+            </x-slot>
+        </x-page-header>
 
-    <x-slot name="header">
-        <h2 class="font-semibold text-xl text-gray-800 dark:text-gray-200 leading-tight">
-            Analisis &amp; Rekomendasi Pembelajaran
-        </h2>
-    </x-slot>
+        <section aria-label="Ringkasan analisis" class="rounded-card border border-[#B5DDD3] bg-lms-accent-soft p-[22px]">
+            @if ($strongestCompetency && $weakestCompetency)
+                <p class="text-sm text-lms-accent-ink">Kompetensi terkuat: <strong>{{ $strongestCompetency['competency']->name }} ({{ $strongestCompetency['percentage'] }}%)</strong>. Kompetensi terlemah: <strong>{{ $weakestCompetency['competency']->name }} ({{ $weakestCompetency['percentage'] }}%)</strong>.</p>
+            @else
+                <p class="text-sm text-lms-accent-ink">Belum ada data untuk menentukan kompetensi terkuat dan terlemah.</p>
+            @endif
+        </section>
 
-    <div class="py-12">
-        <div class="max-w-5xl mx-auto sm:px-6 lg:px-8 space-y-6">
-
-            <div class="bg-white dark:bg-gray-800 shadow-sm sm:rounded-lg p-6">
-                <p class="text-gray-600 dark:text-gray-400">
-                    Hasil analisis penguasaan kompetensi berdasarkan seluruh
-                    percobaan kuis Anda. Kompetensi diurutkan dari yang paling
-                    lemah ke paling kuat, lengkap dengan rekomendasi materi.
-                </p>
-                <h2 class="mt-4 font-semibold">Ringkasan</h2>
-                <p>Rata-rata nilai kuis: {{ $dashboardMetrics['rata_rata_nilai_kuis'] !== null ? $dashboardMetrics['rata_rata_nilai_kuis'].'%' : 'Belum ada data' }}</p>
-                <p>Kompetensi dikuasai: {{ $dashboardMetrics['penguasaan_kompetensi'] ?? 'Belum ada data' }}</p>
-                <h2 class="mt-4 font-semibold">Tren Percobaan</h2>
+        <div class="grid grid-cols-[repeat(auto-fit,minmax(340px,1fr))] gap-4">
+            <x-card>
+                <h2 class="text-lg font-extrabold text-lms-text">Tren nilai</h2>
                 @forelse ($attemptTrend as $courseTrend)
-                    <p>{{ $courseTrend['course']->name }} — terbaru: {{ $courseTrend['nilai_terbaru'] !== null ? $courseTrend['nilai_terbaru'].'%' : 'Belum ada nilai' }}, tertinggi: {{ $courseTrend['nilai_tertinggi'] !== null ? $courseTrend['nilai_tertinggi'].'%' : 'Belum ada nilai' }}, selisih: {{ $courseTrend['selisih_terhadap_sebelumnya'] !== null ? $courseTrend['selisih_terhadap_sebelumnya'].'%' : 'Belum tersedia' }}</p>
-                    @foreach ($courseTrend['attempts'] as $attempt)
-                        <p>{{ $attempt['quiz_title'] }} — {{ $attempt['score'] !== null ? $attempt['score'].'%' : 'Belum dinilai' }} — {{ $attempt['created_at']?->format('d-m-Y') }}</p>
-                    @endforeach
-                @empty
-                    <p>Belum ada data percobaan.</p>
-                @endforelse
-                <h2 class="mt-4 font-semibold">Performa per Kuis</h2>
-                @forelse ($quizPerformance as $performance)
-                    <p>{{ $performance['quiz']->title }} — terbaik: {{ $performance['nilai_terbaik'] !== null ? $performance['nilai_terbaik'].'%' : 'Belum dinilai' }}, terbaru: {{ $performance['nilai_terbaru'] !== null ? $performance['nilai_terbaru'].'%' : 'Belum dinilai' }}, percobaan: {{ $performance['jumlah_percobaan'] }}</p>
-                @empty
-                    <p>Belum ada performa kuis.</p>
-                @endforelse
-                <h2 class="mt-4 font-semibold">Alasan Rekomendasi</h2>
-                @forelse ($recommendationReasons as $reason)
-                    <p>{{ $reason['text'] }}</p>
-                @empty
-                    <p>Belum ada rekomendasi.</p>
-                @endforelse
-            </div>
-
-            @forelse ($analysis as $courseData)
-
-                <div class="bg-white dark:bg-gray-800 shadow-sm sm:rounded-lg p-6">
-
-                    <div class="flex flex-wrap items-start justify-between gap-3">
-                        <div>
-                            <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
-                                {{ $courseData['course']->name }}
-                            </h2>
-                            <p class="text-sm text-gray-500 dark:text-gray-400">
-                                {{ $courseData['course']->code }}
-                            </p>
+                    @php
+                        $scoredAttempts = $courseTrend['attempts']->filter(fn ($attempt) => $attempt['score'] !== null)->values();
+                        $chartId = 'score-trend-'.$loop->index;
+                        $chartConfigId = $chartId.'-config';
+                        $chartConfig = [
+                            'type' => 'line',
+                            'data' => [
+                                'labels' => $scoredAttempts->map(fn ($attempt) => $attempt['created_at']?->format('d-m-Y'))->all(),
+                                'datasets' => [[
+                                    'label' => 'Nilai',
+                                    'data' => $scoredAttempts->pluck('score')->all(),
+                                    'borderColor' => '#0F6B5E',
+                                    'backgroundColor' => '#DDF1EC',
+                                    'tension' => 0.3,
+                                ]],
+                            ],
+                            'options' => [
+                                'responsive' => true,
+                                'maintainAspectRatio' => false,
+                                'scales' => ['y' => ['min' => 0, 'max' => 100]],
+                            ],
+                        ];
+                    @endphp
+                    <div class="mt-4 border-t border-lms-border pt-4">
+                        <h3 class="text-sm font-bold text-lms-text">{{ $courseTrend['course']->name }}</h3>
+                        <div class="mt-2 grid grid-cols-3 gap-2 text-[13px]">
+                            <p>Terbaru: <strong>{{ $courseTrend['nilai_terbaru'] !== null ? $courseTrend['nilai_terbaru'].'%' : 'Belum ada data' }}</strong></p>
+                            <p>Tertinggi: <strong>{{ $courseTrend['nilai_tertinggi'] !== null ? $courseTrend['nilai_tertinggi'].'%' : 'Belum ada data' }}</strong></p>
+                            <p>Selisih: <strong>{{ $courseTrend['selisih_terhadap_sebelumnya'] !== null ? $courseTrend['selisih_terhadap_sebelumnya'].'%' : 'Belum ada data' }}</strong></p>
                         </div>
-
-                        <div class="text-right">
-                            <span class="text-xs uppercase tracking-wide text-gray-500 dark:text-gray-400">
-                                Rata-rata penguasaan
-                            </span>
-                            <p class="text-2xl font-bold text-blue-600 dark:text-blue-400">
-                                @if ($courseData['average'] !== null)
-                                    {{ $courseData['average'] }}%
-                                @else
-                                    &mdash;
-                                @endif
-                            </p>
-                        </div>
+                        @if ($scoredAttempts->count() >= 2)
+                            <div class="mt-4 h-56">
+                                <canvas id="{{ $chartId }}" data-chart="{{ $chartConfigId }}" role="img" aria-label="Tren nilai {{ $courseTrend['course']->name }}"></canvas>
+                            </div>
+                            <script type="application/json" id="{{ $chartConfigId }}">@json($chartConfig)</script>
+                        @else
+                            <p class="mt-3 text-[13px] text-lms-muted">Belum cukup data untuk menampilkan tren.</p>
+                        @endif
                     </div>
+                @empty
+                    <p class="mt-3 text-[13px] text-lms-muted">Belum ada data percobaan.</p>
+                @endforelse
+            </x-card>
 
-                    @if ($courseData['competencies']->isEmpty())
-
-                        <div class="mt-6 p-4 bg-gray-100 dark:bg-gray-700 rounded-lg">
-                            <p class="text-gray-600 dark:text-gray-300">
-                                Belum ada data jawaban kuis untuk mata kuliah ini.
-                            </p>
-                        </div>
-
-                    @else
-
-                        <div class="mt-6 overflow-x-auto">
-                            <table class="w-full border-collapse">
-                                <thead>
-                                    <tr class="border-b dark:border-gray-600">
-                                        <th class="text-left p-3 text-gray-700 dark:text-gray-300">Kompetensi</th>
-                                        <th class="text-center p-3 text-gray-700 dark:text-gray-300">Total Jawaban</th>
-                                        <th class="text-center p-3 text-gray-700 dark:text-gray-300">Benar</th>
-                                        <th class="text-center p-3 text-gray-700 dark:text-gray-300">Persentase</th>
-                                        <th class="text-center p-3 text-gray-700 dark:text-gray-300">Status</th>
-                                    </tr>
-                                </thead>
-
-                                <tbody>
-                                    @foreach ($courseData['competencies'] as $item)
-                                        <tr class="border-b dark:border-gray-700">
-                                            <td class="p-3 text-gray-900 dark:text-white">
-                                                {{ $item['competency']->name }}
-                                            </td>
-                                            <td class="p-3 text-center text-gray-700 dark:text-gray-300">
-                                                {{ $item['total_questions'] }}
-                                            </td>
-                                            <td class="p-3 text-center text-green-600 font-bold">
-                                                {{ $item['correct_count'] }}
-                                            </td>
-                                            <td class="p-3 text-center font-bold text-blue-600 dark:text-blue-400">
-                                                {{ $item['percentage'] }}%
-                                            </td>
-                                            <td class="p-3 text-center">
-                                                @if ($item['status'] === config('lms.status_labels.mastered'))
-                                                    <span class="font-semibold text-green-600">{{ $item['status'] }}</span>
-                                                @elseif ($item['status'] === config('lms.status_labels.practice'))
-                                                    <span class="font-semibold text-yellow-600">{{ $item['status'] }}</span>
-                                                @else
-                                                    <span class="font-semibold text-red-600">{{ $item['status'] }}</span>
-                                                @endif
-                                            </td>
-                                        </tr>
-
-                                        @if ($item['status'] !== config('lms.status_labels.mastered'))
-                                            <tr>
-                                                <td colspan="5" class="p-3 pt-0">
-                                                    <div class="p-4 bg-blue-50 dark:bg-gray-700 rounded-lg">
-                                                        <p class="font-semibold text-blue-700 dark:text-blue-300">
-                                                            Rekomendasi Materi untuk "{{ $item['competency']->name }}"
-                                                        </p>
-
-                                                        @if ($item['recommended_materials']->isNotEmpty())
-                                                            <ul class="mt-2 list-disc list-inside">
-                                                                @foreach ($item['recommended_materials'] as $material)
-                                                                    <li class="text-gray-700 dark:text-gray-300">
-                                                                        <a
-                                                                            href="{{ route('mahasiswa.materials.show', $material) }}"
-                                                                            class="font-semibold text-blue-600 underline hover:text-blue-800 dark:text-blue-300 dark:hover:text-blue-200"
-                                                                        >
-                                                                            {{ $material->title }}
-                                                                        </a>
-                                                                    </li>
-                                                                @endforeach
-                                                            </ul>
-                                                        @else
-                                                            <p class="mt-2 text-sm text-gray-600 dark:text-gray-300">
-                                                                Belum ada materi rekomendasi untuk kompetensi ini.
-                                                            </p>
-                                                        @endif
-
-                                                        @if ($item['remedial_quiz'])
-                                                            <div class="mt-4">
-                                                                <a
-                                                                    href="{{ route('mahasiswa.quizzes.take', $item['remedial_quiz']) }}"
-                                                                    class="inline-block px-4 py-2 bg-blue-600 text-white rounded-md font-semibold text-sm hover:bg-blue-500"
-                                                                >
-                                                                    Mulai Remedial
-                                                                </a>
-                                                            </div>
-                                                        @endif
-                                                    </div>
-                                                </td>
-                                            </tr>
-                                        @endif
-                                    @endforeach
-                                </tbody>
-                            </table>
-                        </div>
-
-                    @endif
-
+            <x-card>
+                <div class="flex flex-wrap items-start justify-between gap-3">
+                    <div><h2 class="text-lg font-extrabold text-lms-text">Capaian per kompetensi</h2><p class="mt-1 text-[13px] text-lms-muted">Diurutkan dari yang paling perlu ditingkatkan.</p></div>
+                    <x-button variant="secondary" :href="route('mahasiswa.progress')">Lihat capaian per kompetensi</x-button>
                 </div>
-
-            @empty
-
-                <div class="bg-white dark:bg-gray-800 shadow-sm sm:rounded-lg p-6">
-                    <p class="text-gray-600 dark:text-gray-300">
-                        Belum ada data analisis. Ikuti mata kuliah dan kerjakan kuis
-                        terlebih dahulu.
-                    </p>
+                <div class="mt-4 space-y-4">
+                    @forelse ($competencyItems as $item)
+                        @php
+                            $statusVariant = match ($item['status']) {
+                                config('lms.status_labels.mastered') => 'good',
+                                config('lms.status_labels.practice') => 'warning',
+                                default => 'risk',
+                            };
+                            $barWidth = max(0, min(100, $item['percentage']));
+                        @endphp
+                        <div>
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <div><p class="text-sm font-semibold text-lms-text">{{ $item['competency']->name }}</p><p class="text-[13px] text-lms-muted">{{ $item['course']?->name }}</p></div>
+                                <div class="flex items-center gap-2"><span class="text-[13px] font-semibold text-lms-text">{{ $item['percentage'] }}%</span><x-status-tag :variant="$statusVariant" :label="$item['status']" /></div>
+                            </div>
+                            <div class="relative mt-2 h-[10px] overflow-hidden rounded-[6px] bg-lms-neutral-soft" role="progressbar" aria-valuenow="{{ $item['percentage'] }}" aria-valuemin="0" aria-valuemax="100" aria-label="Penguasaan {{ $item['competency']->name }}">
+                                <span class="absolute inset-y-0 z-10 border-l-2 border-dashed border-lms-warning-bar" style="left: 80%" aria-hidden="true"></span>
+                                <span class="block h-full rounded-[6px] bg-lms-accent" style="width: {{ $barWidth }}%"></span>
+                            </div>
+                        </div>
+                    @empty
+                        <div class="space-y-3">
+                            <p class="text-[13px] text-lms-muted">Belum ada data jawaban kuis untuk mata kuliah ini.</p>
+                            <x-empty-state title="Belum ada data capaian" description="Kerjakan kuis yang sudah dinilai untuk melihat capaian kompetensimu." />
+                        </div>
+                    @endforelse
                 </div>
-
-            @endforelse
-
-            <div>
-                <a href="{{ route('mahasiswa.dashboard') }}" class="text-blue-600 hover:text-blue-800">
-                    &larr; Kembali ke Dashboard
-                </a>
-            </div>
-
+            </x-card>
         </div>
-    </div>
 
-</x-app-layout>
+        <x-card>
+            <h2 class="text-lg font-extrabold text-lms-text">Performa per kuis</h2>
+            @if ($quizPerformance->isNotEmpty())
+                <div class="mt-4 overflow-x-auto">
+                    <table class="w-full min-w-[600px] text-left text-sm">
+                        <thead><tr class="border-b border-lms-border text-[13px] text-lms-muted"><th class="px-3 py-3">Kuis</th><th class="px-3 py-3">Nilai terbaik</th><th class="px-3 py-3">Nilai terbaru</th><th class="px-3 py-3">Jumlah percobaan</th></tr></thead>
+                        <tbody>
+                            @foreach ($quizPerformance as $performance)
+                                <tr class="border-b border-lms-border last:border-0">
+                                    <th scope="row" class="px-3 py-3 font-semibold text-lms-text">{{ $performance['quiz']->title }}</th>
+                                    <td class="px-3 py-3">{{ $performance['nilai_terbaik'] !== null ? $performance['nilai_terbaik'].'%' : 'Belum dinilai' }}</td>
+                                    <td class="px-3 py-3">{{ $performance['nilai_terbaru'] !== null ? $performance['nilai_terbaru'].'%' : 'Belum dinilai' }}</td>
+                                    <td class="px-3 py-3">{{ $performance['jumlah_percobaan'] }}</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            @else
+                <p class="mt-3 text-[13px] text-lms-muted">Belum ada performa kuis.</p>
+            @endif
+        </x-card>
+
+        <section id="rekomendasi" class="scroll-mt-24 space-y-4">
+            <x-page-header title="Rekomendasi" subtitle="Materi dan kuis remedial berdasarkan kompetensi yang perlu ditingkatkan." />
+            @php
+                $recommendationItems = $competencyItems->filter(
+                    fn (array $item) => $item['status'] !== config('lms.status_labels.mastered')
+                );
+            @endphp
+            @forelse ($recommendationItems as $item)
+                @php
+                    $reason = $recommendationReasons->first(fn ($entry) => $entry['competency']->is($item['competency']));
+                    $statusVariant = $item['status'] === config('lms.status_labels.practice') ? 'warning' : 'risk';
+                @endphp
+                <article class="rounded-card border border-lms-border bg-white p-[22px]">
+                    <div class="flex flex-wrap items-start justify-between gap-3">
+                        <div><x-status-tag variant="neutral" label="Rekomendasi Materi" /><h3 class="mt-2 text-[15px] font-bold text-lms-text">{{ $item['competency']->name }}</h3><p class="mt-1 text-[13px] text-lms-muted">{{ $item['course']?->name }}</p></div>
+                        <x-status-tag :variant="$statusVariant" :label="$item['status']" />
+                    </div>
+                    @if ($reason)<p class="mt-3 text-[13px] text-lms-muted">Kenapa ini muncul: {{ $reason['text'] }}</p>@endif
+                    <div class="mt-4 flex flex-wrap gap-3">
+                        @forelse ($item['recommended_materials'] as $material)
+                            <div class="rounded-control border border-lms-border p-4"><p class="text-[15px] font-bold text-lms-text">{{ $material->title }}</p><a class="mt-2 inline-flex min-h-[44px] items-center text-sm font-semibold text-lms-accent-ink" href="{{ route('mahasiswa.materials.show', $material) }}">Mulai</a></div>
+                        @empty
+                            <p class="text-[13px] text-lms-muted">Belum ada materi rekomendasi untuk kompetensi ini.</p>
+                        @endforelse
+                        @if ($item['remedial_quiz'])
+                            <div class="rounded-control border border-lms-border p-4"><p class="text-[15px] font-bold text-lms-text">{{ $item['remedial_quiz']->title }}</p><a class="mt-2 inline-flex min-h-[44px] items-center text-sm font-semibold text-lms-accent-ink" href="{{ route('mahasiswa.quizzes.take', $item['remedial_quiz']) }}">Kerjakan kuis remedial</a></div>
+                        @endif
+                    </div>
+                </article>
+            @empty
+                <x-empty-state title="Belum ada rekomendasi" description="Rekomendasi materi dan kuis akan muncul setelah ada hasil kuis yang dinilai." />
+            @endforelse
+        </section>
+        <a class="inline-flex min-h-[44px] items-center text-sm font-semibold text-lms-accent-ink" href="{{ route('mahasiswa.progress') }}">Lihat capaian per kompetensi</a>
+    </div>
+</x-student-dashboard-layout>

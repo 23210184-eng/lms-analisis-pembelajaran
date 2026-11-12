@@ -1,60 +1,35 @@
 <x-guest-layout>
-    <form method="POST" action="{{ route('register') }}">
+    <h1 class="text-[26px] font-extrabold leading-tight">Daftar sebagai mahasiswa</h1>
+    <p class="mb-5 mt-2 text-[13px] text-lms-muted">Akun baru otomatis berperan mahasiswa.</p>
+    <form method="POST" action="{{ route('register') }}" class="space-y-4">
         @csrf
-
-        <!-- Name -->
         <div>
-            <x-input-label for="name" :value="__('Nama')" />
-            <x-text-input id="name" class="block mt-1 w-full" type="text" name="name" :value="old('name')" required autofocus autocomplete="name" />
-            <x-input-error :messages="$errors->get('name')" class="mt-2" />
+            <x-input-label for="name" value="Nama" />
+            <x-text-input id="name" class="mt-1 block w-full" type="text" name="name" :value="old('name')" required autofocus autocomplete="name" />
+            <x-input-error :messages="$errors->get('name')" class="mt-1" />
         </div>
-
-        <!-- Email Address -->
-        <div class="mt-4">
-            <x-input-label for="email" :value="__('Email')" />
-            <x-text-input id="email" class="block mt-1 w-full" type="email" name="email" :value="old('email')" required autocomplete="username" />
-            <x-input-error :messages="$errors->get('email')" class="mt-2" />
+        <div>
+            <x-input-label for="email" value="Email" />
+            <x-text-input id="email" class="mt-1 block w-full" type="email" name="email" :value="old('email')" required autocomplete="username" />
+            <x-input-error :messages="$errors->get('email')" class="mt-1" />
         </div>
-
-        <!-- Password -->
-        <div class="mt-4">
-            <x-input-label for="password" :value="__('Kata Sandi')" />
-
-            <x-text-input id="password" class="block mt-1 w-full"
-                            type="password"
-                            name="password"
-                            required autocomplete="new-password" />
-
-            <x-input-error :messages="$errors->get('password')" class="mt-2" />
+        <div>
+            <x-input-label for="password" value="Kata sandi" />
+            <x-text-input id="password" class="mt-1 block w-full" type="password" name="password" required autocomplete="new-password" />
+            <x-input-error :messages="$errors->get('password')" class="mt-1" />
         </div>
-
-        <!-- Confirm Password -->
-        <div class="mt-4">
-            <x-input-label for="password_confirmation" :value="__('Konfirmasi Kata Sandi')" />
-
-            <x-text-input id="password_confirmation" class="block mt-1 w-full"
-                            type="password"
-                            name="password_confirmation" required autocomplete="new-password" />
-
-            <x-input-error :messages="$errors->get('password_confirmation')" class="mt-2" />
+        <div>
+            <x-input-label for="password_confirmation" value="Ulangi kata sandi" />
+            <x-text-input id="password_confirmation" class="mt-1 block w-full" type="password" name="password_confirmation" required autocomplete="new-password" />
+            <x-input-error :messages="$errors->get('password_confirmation')" class="mt-1" />
         </div>
-
-        <!-- Lecturer Invite Code -->
-        <div class="mt-4">
-            <x-input-label for="lecturer_invite_code" :value="__('Kode undangan dosen (opsional)')" />
-            <x-text-input id="lecturer_invite_code" class="block mt-1 w-full" type="text" name="lecturer_invite_code" :value="old('lecturer_invite_code')" autocomplete="off" />
-            <x-input-error :messages="$errors->get('lecturer_invite_code')" class="mt-2" />
-            <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Isi hanya jika Anda menerima kode undangan dosen. Tanpa kode yang sah, akun dibuat sebagai mahasiswa.</p>
+        <div>
+            <x-input-label for="lecturer_invite_code" value="Kode undangan dosen (opsional)" />
+            <x-text-input id="lecturer_invite_code" class="mt-1 block w-full" type="text" name="lecturer_invite_code" :value="old('lecturer_invite_code')" autocomplete="off" />
+            <p class="mt-1 text-[13px] text-lms-muted">Kosongkan jika kamu mahasiswa</p>
+            <x-input-error :messages="$errors->get('lecturer_invite_code')" class="mt-1" />
         </div>
-
-        <div class="flex items-center justify-end mt-4">
-            <a class="underline text-sm text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 rounded-md focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 dark:focus:ring-offset-gray-800" href="{{ route('login') }}">
-                {{ __('Sudah terdaftar?') }}
-            </a>
-
-            <x-primary-button class="ms-4">
-                {{ __('Daftar') }}
-            </x-primary-button>
-        </div>
+        <x-primary-button class="w-full">Daftar</x-primary-button>
     </form>
+    <a class="mt-2 inline-flex min-h-[44px] w-full items-center justify-center text-sm font-semibold text-lms-accent-ink focus:outline-none focus:ring-2 focus:ring-lms-accent" href="{{ route('login') }}">Sudah punya akun? Masuk</a>
 </x-guest-layout>

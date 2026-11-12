@@ -1,132 +1,144 @@
-<x-app-layout>
-    <x-slot name="header">
-        <h2 class="font-semibold text-xl text-gray-800 dark:text-gray-200 leading-tight">
-            Tambah Materi
-        </h2>
-    </x-slot>
+<x-lecturer-dashboard-layout>
+    <div class="mx-auto max-w-[1400px] space-y-6">
+        <x-page-header
+            title="Tambah Materi"
+            subtitle="Mata kuliah: {{ $course->name }} ({{ $course->code }})"
+        />
 
-    <div class="py-10">
-        <div class="mx-auto max-w-3xl space-y-6 sm:px-6 lg:px-8">
-
-            @if ($competencies->isEmpty())
-                <div class="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-900/40 dark:text-amber-200" role="alert">
-                    Materi memerlukan kompetensi. Buat kompetensi terlebih dahulu sebelum menambahkan materi.
-                    <a href="{{ route('courses.competencies.create', $course) }}" class="font-semibold underline hover:no-underline">
-                        Tambah kompetensi
-                    </a>
-                </div>
-            @endif
-
-            <section class="rounded-xl border border-gray-200 bg-white p-6 shadow-sm dark:border-gray-700 dark:bg-gray-800 sm:p-8">
-                <div class="mb-6">
-                    <h1 class="text-2xl font-bold text-gray-900 dark:text-white">
-                        Tambah Materi
-                    </h1>
-                    <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                        Mata Kuliah: {{ $course->name }}
-                    </p>
-                </div>
-
-                <form action="{{ route('courses.materials.store', $course) }}" method="POST" class="space-y-5">
-                    @csrf
-
-                    <div>
-                        <label for="competency_id" class="block text-sm font-medium text-gray-700 dark:text-gray-300">
-                            Kompetensi
-                        </label>
-
-                        <select id="competency_id"
-                            name="competency_id"
-                            class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-emerald-500 focus:ring-emerald-500 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100">
-                            <option value="">Pilih Kompetensi</option>
-                            @foreach ($competencies as $competency)
-                                <option value="{{ $competency->id }}" @selected(old('competency_id') == $competency->id)>
-                                    {{ $competency->name }}
-                                </option>
-                            @endforeach
-                        </select>
-
-                        @error('competency_id')
-                            <p id="competency-id-error" class="mt-2 text-sm text-red-600 dark:text-red-400">
-                                {{ $message }}
-                            </p>
-                        @enderror
-                    </div>
-
-                    <div>
-                        <label for="title" class="block text-sm font-medium text-gray-700 dark:text-gray-300">
-                            Judul Materi
-                        </label>
-
-                        <input type="text"
-                            id="title"
-                            name="title"
-                            value="{{ old('title') }}"
-                            required
-                            class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-emerald-500 focus:ring-emerald-500 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100">
-
-                        @error('title')
-                            <p id="title-error" class="mt-2 text-sm text-red-600 dark:text-red-400">
-                                {{ $message }}
-                            </p>
-                        @enderror
-                    </div>
-
-                    <div>
-                        <label for="description" class="block text-sm font-medium text-gray-700 dark:text-gray-300">
-                            Deskripsi
-                        </label>
-
-                        <textarea id="description"
-                            name="description"
-                            rows="4"
-                            class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-emerald-500 focus:ring-emerald-500 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100">{{ old('description') }}</textarea>
-
-                        @error('description')
-                            <p id="description-error" class="mt-2 text-sm text-red-600 dark:text-red-400">
-                                {{ $message }}
-                            </p>
-                        @enderror
-                    </div>
-
-                    <div>
-                        <label for="content" class="block text-sm font-medium text-gray-700 dark:text-gray-300">
-                            Isi Materi
-                        </label>
-
-                        <textarea id="content"
-                            name="content"
-                            rows="10"
-                            class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-emerald-500 focus:ring-emerald-500 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100">{{ old('content') }}</textarea>
-
-                        @error('content')
-                            <p id="content-error" class="mt-2 text-sm text-red-600 dark:text-red-400">
-                                {{ $message }}
-                            </p>
-                        @enderror
-                    </div>
-
-                    <div class="flex flex-wrap items-center gap-3">
-                        <button type="submit"
-                            @disabled($competencies->isEmpty())
-                            class="inline-flex items-center justify-center rounded-lg bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 dark:focus:ring-offset-gray-800">
-                            Simpan Materi
-                        </button>
-
-                        <a href="{{ route('courses.materials.index', $course) }}"
-                            class="inline-flex items-center justify-center rounded-lg border border-gray-300 px-5 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700">
-                            Batal
-                        </a>
-                    </div>
-                </form>
-            </section>
-
-            <div>
-                <a href="{{ route('courses.materials.index', $course) }}" class="text-sm font-semibold text-emerald-600 hover:text-emerald-500 dark:text-emerald-400">
-                    &larr; Kembali ke daftar materi
+        @if ($competencies->isEmpty())
+            <x-alert type="warning" role="alert" class="max-w-[720px]">
+                Materi memerlukan kompetensi. Buat kompetensi terlebih dahulu sebelum menambahkan materi.
+                <a href="{{ route('courses.competencies.create', $course) }}" class="font-semibold underline hover:no-underline">
+                    Tambah kompetensi
                 </a>
-            </div>
+            </x-alert>
+        @endif
 
-        </div>
+        <x-card class="max-w-[720px]">
+            <form method="POST" action="{{ route('courses.materials.store', $course) }}" class="space-y-5">
+                @csrf
+
+                <div class="space-y-1.5">
+                    <label for="competency_id" class="block text-[13px] font-semibold text-lms-text">
+                        Kompetensi
+                    </label>
+
+                    <select
+                        id="competency_id"
+                        name="competency_id"
+                        @class([
+                            'block h-11 min-h-[44px] w-full rounded-control border bg-lms-surface px-3 text-sm text-lms-text focus:outline-none focus:ring-2 focus:ring-lms-accent focus:ring-offset-2',
+                            'border-[#E4B4AB] focus:border-[#E4B4AB]' => $errors->has('competency_id'),
+                            'border-[#CBD6D1] focus:border-lms-accent' => ! $errors->has('competency_id'),
+                        ])
+                    >
+                        <option value="">Pilih Kompetensi</option>
+                        @foreach ($competencies as $competency)
+                            <option value="{{ $competency->id }}" @selected(old('competency_id') == $competency->id)>
+                                {{ $competency->name }}
+                            </option>
+                        @endforeach
+                    </select>
+
+                    <p class="text-[13px] text-lms-muted">
+                        Pilih kompetensi yang paling sesuai dengan isi materi.
+                    </p>
+
+                    @error('competency_id')
+                        <p id="competency-id-error" class="text-[13px] font-medium text-[#7A1F10]" role="alert">
+                            {{ $message }}
+                        </p>
+                    @enderror
+                </div>
+
+                <div class="space-y-1.5">
+                    <label for="title" class="block text-[13px] font-semibold text-lms-text">
+                        Judul Materi
+                    </label>
+
+                    <input
+                        type="text"
+                        id="title"
+                        name="title"
+                        value="{{ old('title') }}"
+                        required
+                        @class([
+                            'block h-11 min-h-[44px] w-full rounded-control border bg-lms-surface px-3 text-sm text-lms-text focus:outline-none focus:ring-2 focus:ring-lms-accent focus:ring-offset-2',
+                            'border-[#E4B4AB] focus:border-[#E4B4AB]' => $errors->has('title'),
+                            'border-[#CBD6D1] focus:border-lms-accent' => ! $errors->has('title'),
+                        ])
+                    >
+
+                    <p class="text-[13px] text-lms-muted">
+                        Judul akan tampil pada daftar materi mahasiswa.
+                    </p>
+
+                    @error('title')
+                        <p id="title-error" class="text-[13px] font-medium text-[#7A1F10]" role="alert">
+                            {{ $message }}
+                        </p>
+                    @enderror
+                </div>
+
+                <div class="space-y-1.5">
+                    <label for="description" class="block text-[13px] font-semibold text-lms-text">
+                        Deskripsi
+                    </label>
+
+                    <textarea
+                        id="description"
+                        name="description"
+                        rows="4"
+                        @class([
+                            'block min-h-[110px] w-full rounded-control border bg-lms-surface px-3 py-2.5 text-sm text-lms-text focus:outline-none focus:ring-2 focus:ring-lms-accent focus:ring-offset-2',
+                            'border-[#E4B4AB] focus:border-[#E4B4AB]' => $errors->has('description'),
+                            'border-[#CBD6D1] focus:border-lms-accent' => ! $errors->has('description'),
+                        ])
+                    >{{ old('description') }}</textarea>
+
+                    <p class="text-[13px] text-lms-muted">
+                        Opsional. Ringkas isi materi dalam satu atau dua kalimat.
+                    </p>
+
+                    @error('description')
+                        <p id="description-error" class="text-[13px] font-medium text-[#7A1F10]" role="alert">
+                            {{ $message }}
+                        </p>
+                    @enderror
+                </div>
+
+                <div class="space-y-1.5">
+                    <label for="content" class="block text-[13px] font-semibold text-lms-text">
+                        Isi Materi
+                    </label>
+
+                    <textarea
+                        id="content"
+                        name="content"
+                        rows="10"
+                        @class([
+                            'block min-h-[220px] w-full rounded-control border bg-lms-surface px-3 py-2.5 text-sm text-lms-text focus:outline-none focus:ring-2 focus:ring-lms-accent focus:ring-offset-2',
+                            'border-[#E4B4AB] focus:border-[#E4B4AB]' => $errors->has('content'),
+                            'border-[#CBD6D1] focus:border-lms-accent' => ! $errors->has('content'),
+                        ])
+                    >{{ old('content') }}</textarea>
+
+                    <p class="text-[13px] text-lms-muted">
+                        Opsional. Tulis penjelasan materi yang akan dibaca mahasiswa.
+                    </p>
+
+                    @error('content')
+                        <p id="content-error" class="text-[13px] font-medium text-[#7A1F10]" role="alert">
+                            {{ $message }}
+                        </p>
+                    @enderror
+                </div>
+
+                <div class="flex flex-wrap items-center gap-3 pt-2">
+                    <x-button type="submit" :disabled="$competencies->isEmpty()">Simpan</x-button>
+                    <x-button variant="secondary" :href="route('courses.materials.index', $course)">Batal</x-button>
+                </div>
+            </form>
+        </x-card>
     </div>
-</x-app-layout>
+</x-lecturer-dashboard-layout>

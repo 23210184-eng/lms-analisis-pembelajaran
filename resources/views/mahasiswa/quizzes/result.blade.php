@@ -1,167 +1,139 @@
-<x-app-layout>
+<x-student-dashboard-layout>
+    <div class="mx-auto max-w-[1100px] space-y-5">
+        <x-page-header :title="$attempt->quiz->title" subtitle="Hasil kuis dan ulasan jawaban kamu">
+            <x-slot name="actions"><x-button variant="secondary" :href="route('mahasiswa.quizzes.history')">Kembali ke riwayat</x-button></x-slot>
+        </x-page-header>
 
-    <x-slot name="header">
-        <h2 class="font-semibold text-xl text-gray-800 dark:text-gray-200 leading-tight">
-            Hasil Kuis
-        </h2>
-    </x-slot>
-
-    <div class="py-12">
-        <div class="max-w-3xl mx-auto sm:px-6 lg:px-8">
-
-            <div class="bg-white dark:bg-gray-800 shadow-sm sm:rounded-lg p-6">
-
-                <div class="text-center">
-
-                    <h1 class="text-2xl font-bold text-gray-900 dark:text-white">
-                        Hasil Kuis
-                    </h1>
-
-                    <p class="mt-2 text-gray-600 dark:text-gray-400">
-                        {{ $attempt->quiz->title }}
-                    </p>
-
-                    <div class="mt-8">
-
-                        <p class="text-sm text-gray-500 dark:text-gray-400">
-                            Nilai Kamu
-                        </p>
-
-                        <p class="text-5xl font-bold text-blue-600 mt-2">
-                            {{ $attempt->score ?? 'Belum dinilai' }}
-                        </p>
-
+        @php
+            $score = $attempt->score;
+            $scoreStatus = $score === null
+                ? 'Belum dinilai'
+                : ($score >= config('lms.mastery.mastered')
+                    ? config('lms.status_labels.mastered')
+                    : ($score >= config('lms.mastery.practice')
+                        ? config('lms.status_labels.practice')
+                        : config('lms.status_labels.not_mastered')));
+            $scoreVariant = match ($scoreStatus) {
+                config('lms.status_labels.mastered') => 'good',
+                config('lms.status_labels.practice') => 'warning',
+                config('lms.status_labels.not_mastered') => 'risk',
+                default => 'neutral',
+            };
+        @endphp
+        <section class="grid grid-cols-1 gap-4 sm:grid-cols-[minmax(0,1fr)_auto]">
+            <x-card>
+                <div class="flex flex-wrap items-center justify-between gap-4">
+                    <div>
+                        <p class="text-[13px] text-lms-muted">Nilai kamu</p>
+                        <p class="mt-1 text-[30px] font-extrabold leading-tight text-lms-text">{{ $score !== null ? $score.'%' : 'Belum dinilai' }}</p>
                     </div>
-
+                    <x-status-tag :variant="$scoreVariant" :label="$scoreStatus" />
                 </div>
-
-                <div class="mt-8">
-                    <h2 class="text-lg font-semibold">Ringkasan per Kompetensi</h2>
-                    @forelse ($competencySummary as $item)
-                        <p>{{ $item['competency']->name }}: {{ $item['jawaban_benar'] }}/{{ $item['jumlah_jawaban'] }} ({{ $item['persentase'] }}%)</p>
-                    @empty
-                        <p>Belum ada data kompetensi untuk percobaan ini.</p>
-                    @endforelse
+            </x-card>
+            <x-card>
+                <div class="grid grid-cols-2 gap-5">
+                    <div><p class="text-[13px] text-lms-muted">Jawaban benar</p><p class="mt-1 text-[30px] font-extrabold text-lms-accent-ink">{{ $correctCount }}</p></div>
+                    <div><p class="text-[13px] text-lms-muted">Jawaban salah</p><p class="mt-1 text-[30px] font-extrabold text-lms-danger-ink">{{ $wrongCount }}</p></div>
                 </div>
+            </x-card>
+        </section>
 
-                <div class="grid grid-cols-3 gap-4 mt-10">
-
-                    <div class="bg-gray-100 dark:bg-gray-700 rounded-lg p-4 text-center">
-                        <p class="text-sm text-gray-500 dark:text-gray-400">
-                            Total
-                        </p>
-
-                        <p class="text-2xl font-bold text-gray-900 dark:text-white mt-1">
-                            {{ $totalQuestions }}
-                        </p>
-                    </div>
-
-                    <div class="bg-gray-100 dark:bg-gray-700 rounded-lg p-4 text-center">
-                        <p class="text-sm text-gray-500 dark:text-gray-400">
-                            Benar
-                        </p>
-
-                        <p class="text-2xl font-bold text-green-600 mt-1">
-                            {{ $correctCount }}
-                        </p>
-                    </div>
-
-                    <div class="bg-gray-100 dark:bg-gray-700 rounded-lg p-4 text-center">
-                        <p class="text-sm text-gray-500 dark:text-gray-400">
-                            Salah
-                        </p>
-
-                        <p class="text-2xl font-bold text-red-600 mt-1">
-                            {{ $wrongCount }}
-                        </p>
-                    </div>
-
-                </div>
-
-                {{-- Review Jawaban --}}
-                <div class="mt-10">
-                    <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
-                        Review Jawaban
-                    </h2>
-                    <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                        Hijau = jawaban benar, merah = jawaban yang Anda pilih namun salah.
-                    </p>
-
-                    <div class="mt-4 space-y-6">
-                        @foreach ($attempt->answers as $index => $answer)
-                            <div class="border border-gray-200 dark:border-gray-700 rounded-lg p-4">
-                                <div class="flex items-start justify-between gap-3">
-                                    <p class="font-medium text-gray-900 dark:text-white">
-                                        {{ $index + 1 }}. {{ $answer->question->question }}
-                                    </p>
-                                    <span class="shrink-0 text-xs px-2 py-1 rounded bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300">
-                                        {{ $answer->question->competency?->name }}
-                                    </span>
-                                </div>
-
-                                <div class="mt-3 space-y-2">
-                                    @foreach ($answer->question->options as $option)
-                                        @php
-                                            $isChosen = $answer->option_id === $option->id;
-                                            $isCorrect = $option->is_correct;
-                                        @endphp
-
-                                        <div class="flex items-center justify-between gap-2 rounded-md border px-3 py-2
-                                            @if ($isCorrect)
-                                                border-green-500 bg-green-50 dark:bg-green-900/20
-                                            @elseif ($isChosen)
-                                                border-red-500 bg-red-50 dark:bg-red-900/20
-                                            @else
-                                                border-gray-200 dark:border-gray-700
-                                            @endif">
-                                            <span class="text-sm text-gray-800 dark:text-gray-200">
-                                                {{ $option->option }}
-                                                @if ($isChosen)
-                                                    <span class="text-xs text-gray-500 dark:text-gray-400">(jawaban Anda)</span>
-                                                @endif
-                                            </span>
-
-                                            @if ($isCorrect)
-                                                <span class="text-xs font-semibold text-green-600 shrink-0">Jawaban Benar</span>
-                                            @elseif ($isChosen)
-                                                <span class="text-xs font-semibold text-red-600 shrink-0">Salah</span>
-                                            @endif
-                                        </div>
-                                    @endforeach
-                                </div>
+        <x-card>
+            <h2 class="text-lg font-extrabold text-lms-text">Capaian per kompetensi</h2>
+            @if ($competencySummary->isNotEmpty())
+                <div class="mt-4 space-y-4">
+                    @foreach ($competencySummary as $item)
+                        @php
+                            $competencyStatus = $item['persentase'] >= config('lms.mastery.mastered')
+                                ? config('lms.status_labels.mastered')
+                                : ($item['persentase'] >= config('lms.mastery.practice')
+                                    ? config('lms.status_labels.practice')
+                                    : config('lms.status_labels.not_mastered'));
+                            $competencyVariant = match ($competencyStatus) {
+                                config('lms.status_labels.mastered') => 'good',
+                                config('lms.status_labels.practice') => 'warning',
+                                default => 'risk',
+                            };
+                        @endphp
+                        <div>
+                            <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+                                <p class="text-sm font-semibold text-lms-text">{{ $item['competency']->name }}</p>
+                                <x-status-tag :variant="$competencyVariant" :label="$item['persentase'].'% - '.$competencyStatus" />
                             </div>
-                        @endforeach
-                    </div>
+                            @if ($item['jumlah_jawaban'] > 0)
+                                <x-progress-bar :value="$item['persentase']" target="80" :label="$item['competency']->name" :value-label="$item['persentase'].'% - '.$competencyStatus" />
+                                <p class="mt-1 text-[13px] text-lms-muted">{{ $item['jawaban_benar'] }} dari {{ $item['jumlah_jawaban'] }} jawaban benar</p>
+                            @endif
+                        </div>
+                    @endforeach
                 </div>
+            @else
+                <p class="mt-3 text-[13px] text-lms-muted">Belum ada data capaian kompetensi untuk percobaan ini.</p>
+            @endif
+        </x-card>
 
-                <div class="mt-8 flex flex-wrap justify-center gap-3">
-
-                    <a
-                        href="{{ route('mahasiswa.quizzes.take', $attempt->quiz) }}"
-                        style="background-color: #2563eb; color: white; padding: 10px 20px; border-radius: 6px; font-weight: 600; display: inline-block;"
-                    >
-                        Kerjakan Lagi
-                    </a>
-
-                    <a
-                        href="{{ route('mahasiswa.quizzes.history') }}"
-                        class="inline-block px-5 py-3 rounded-md font-semibold text-white bg-gray-600 hover:bg-gray-500"
-                    >
-                        Riwayat Kuis
-                    </a>
-
-                    <a
-                        href="{{ route('mahasiswa.analysis') }}"
-                        class="inline-block px-5 py-3 rounded-md font-semibold text-white bg-green-600 hover:bg-green-500"
-                    >
-                        Lihat Analisis
-                    </a>
-
-                </div>
-
+        <x-card>
+            <h2 class="text-lg font-extrabold text-lms-text">Review Jawaban</h2>
+            <p class="mt-1 text-[13px] text-lms-muted">Periksa jawabanmu dan bandingkan dengan jawaban yang benar.</p>
+            <div class="mt-4 space-y-4">
+                @forelse ($attempt->answers as $index => $answer)
+                    <article class="rounded-control border border-lms-border p-4">
+                        <div class="flex flex-wrap items-start justify-between gap-3">
+                            <div class="flex items-start gap-2">
+                                @if ($answer->is_correct)
+                                    <span class="inline-flex shrink-0 items-center gap-1 rounded-chip bg-lms-accent-soft px-2.5 py-1 text-[13px] font-semibold text-lms-accent-ink">
+                                        <svg aria-hidden="true" class="h-4 w-4" fill="none" viewBox="0 0 20 20" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m5 10 3 3 7-7" /></svg>
+                                        Benar
+                                    </span>
+                                @else
+                                    <span class="inline-flex shrink-0 items-center gap-1 rounded-chip bg-lms-danger-soft px-2.5 py-1 text-[13px] font-semibold text-lms-danger-ink">
+                                        <svg aria-hidden="true" class="h-4 w-4" fill="none" viewBox="0 0 20 20" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m6 6 8 8M14 6l-8 8" /></svg>
+                                        Salah
+                                    </span>
+                                @endif
+                                <h3 class="text-sm font-bold text-lms-text">{{ $index + 1 }}. {{ $answer->question->question }}</h3>
+                            </div>
+                            @if ($answer->question->competency)
+                                <x-status-tag variant="neutral" :label="$answer->question->competency->name" />
+                            @endif
+                        </div>
+                        <p class="mt-3 text-[13px] text-lms-muted">
+                            Jawabanmu: {{ $answer->question->options->firstWhere('id', $answer->option_id)?->option ?? 'Belum memilih jawaban' }}
+                        </p>
+                        <div class="mt-3 space-y-2">
+                            @foreach ($answer->question->options as $option)
+                                @php
+                                    $isChosen = $answer->option_id === $option->id;
+                                    $isCorrect = $option->is_correct;
+                                @endphp
+                                <div @class([
+                                    'flex flex-wrap items-center justify-between gap-2 rounded-control border px-3 py-2',
+                                    'border-lms-accent/40 bg-lms-accent-soft/50' => $isCorrect,
+                                    'border-lms-danger-ink/40 bg-lms-danger-soft/50' => $isChosen && ! $isCorrect,
+                                    'border-lms-border' => ! $isCorrect && ! $isChosen,
+                                ])>
+                                    <span class="text-sm text-lms-text">{{ $option->option }}</span>
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        @if ($isChosen)
+                                            <x-status-tag :variant="$isCorrect ? 'good' : 'risk'" label="Jawabanmu" />
+                                        @endif
+                                        @if ($isCorrect)
+                                            <x-status-tag variant="good" label="Jawaban Benar" />
+                                        @endif
+                                    </div>
+                                </div>
+                            @endforeach
+                        </div>
+                    </article>
+                @empty
+                    <p class="text-[13px] text-lms-muted">Belum ada jawaban tersimpan untuk percobaan ini.</p>
+                @endforelse
             </div>
+        </x-card>
 
+        <div class="flex flex-wrap justify-end gap-3">
+            <x-button :href="route('mahasiswa.quizzes.take', $attempt->quiz)">Kerjakan Lagi</x-button>
+            <x-button variant="secondary" :href="route('mahasiswa.quizzes.history')">Kembali ke riwayat</x-button>
         </div>
     </div>
-
-</x-app-layout>
+</x-student-dashboard-layout>

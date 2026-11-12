@@ -5,251 +5,288 @@
             'q' => $search !== '' ? $search : null,
         ], fn ($value) => $value !== null);
         $activeItems = $tab === 'materi' ? $materials : $quizzes;
+        $hasAttemptHistory = $tab === 'kuis'
+            && $quizzes->getCollection()->contains(fn ($quiz) => $quiz->attempts_count > 0);
     @endphp
 
     <div class="mx-auto max-w-[1400px] space-y-6">
-        <header class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-            <div>
-                <p class="text-xs font-semibold uppercase tracking-[0.14em] text-[#0F6B5E]">
-                    Pengelolaan Pembelajaran
-                </p>
-                <h1 class="mt-1 text-2xl font-bold tracking-tight text-[#14231F] sm:text-3xl">
-                    Materi &amp; Kuis
-                </h1>
-                <p class="mt-1 max-w-2xl text-sm text-[#52625C]">
-                    Pantau materi dan kuis dari seluruh mata kuliah yang Anda ampu.
-                </p>
-            </div>
-
+        <x-page-header
+            title="Materi & Kuis"
+            subtitle="Pantau materi dan kuis dari seluruh mata kuliah yang Anda ampu."
+        >
             @if ($selectedCourse !== null)
-                <a href="{{ $tab === 'materi'
-                    ? route('courses.materials.create', $selectedCourse)
-                    : route('courses.quizzes.create', $selectedCourse) }}"
-                    class="inline-flex items-center justify-center rounded-lg bg-[#0F6B5E] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#0B5D51]">
-                    Tambah {{ $tab === 'materi' ? 'Materi' : 'Kuis' }}
-                </a>
+                <x-slot name="actions">
+                    <x-button :href="$tab === 'materi'
+                        ? route('courses.materials.create', $selectedCourse)
+                        : route('courses.quizzes.create', $selectedCourse)">
+                        Tambah {{ $tab === 'materi' ? 'Materi' : 'Kuis' }}
+                    </x-button>
+                </x-slot>
             @endif
-        </header>
+        </x-page-header>
 
         @if (session('success'))
-            <div class="rounded-xl border border-[#DDF1EC] bg-[#DDF1EC]/60 px-4 py-3 text-sm font-medium text-[#0B5D51]">
+            <x-alert type="success" role="alert">
                 {{ session('success') }}
-            </div>
+            </x-alert>
         @endif
 
         @if (session('error'))
-            <div class="rounded-xl border border-[#FFD9D2] bg-[#FFD9D2]/40 px-4 py-3 text-sm font-medium text-[#7A1F10]">
+            <x-alert type="error" role="alert">
                 {{ session('error') }}
-            </div>
+            </x-alert>
         @endif
 
-        <section class="rounded-xl border border-[#DDE5E1] bg-white p-5">
+        @if ($hasAttemptHistory)
+            <x-alert type="warning" role="alert">
+                Kuis yang sudah dikerjakan tidak bisa diubah jawaban benarnya. Teks soal masih boleh diperbaiki.
+            </x-alert>
+        @endif
+
+        <x-card>
+            <h2 class="text-lg font-extrabold text-lms-text">Filter</h2>
+
             <form method="GET" action="{{ route('dosen.content.index') }}"
-                class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 lg:items-end">
+                class="mt-4 grid items-end gap-4 [grid-template-columns:repeat(auto-fit,minmax(200px,1fr))]">
                 <input type="hidden" name="tab" value="{{ $tab }}">
 
-                <div>
-                    <label for="q" class="block text-sm font-medium text-[#52625C]">Cari judul</label>
-                    <input id="q" name="q" type="search" value="{{ $search }}"
+                <div class="space-y-1.5">
+                    <label for="q" class="block text-[13px] font-semibold text-lms-text">Cari judul</label>
+                    <input
+                        id="q"
+                        name="q"
+                        type="search"
+                        value="{{ $search }}"
                         placeholder="Judul materi atau kuis"
-                        class="mt-1 block w-full rounded-lg border-[#DDE5E1] text-sm shadow-sm focus:border-[#0F6B5E] focus:ring-[#0F6B5E]">
+                        class="block h-11 min-h-[44px] w-full rounded-control border border-[#CBD6D1] bg-lms-surface px-3 text-sm text-lms-text focus:border-lms-accent focus:outline-none focus:ring-2 focus:ring-lms-accent focus:ring-offset-2"
+                    >
                 </div>
 
-                <div>
-                    <label for="course" class="block text-sm font-medium text-[#52625C]">Mata kuliah</label>
-                    <select id="course" name="course"
-                        class="mt-1 block w-full rounded-lg border-[#DDE5E1] text-sm shadow-sm focus:border-[#0F6B5E] focus:ring-[#0F6B5E]">
-                        <option value="">Semua mata kuliah</option>
-                        @foreach ($courses as $course)
-                            <option value="{{ $course->id }}" @selected($selectedCourse?->id === $course->id)>
-                                {{ $course->name }} ({{ $course->code }})
-                            </option>
-                        @endforeach
-                    </select>
-                </div>
+                <x-select-field
+                    label="Mata kuliah"
+                    name="course"
+                    :value="$selectedCourse?->id"
+                    :options="$courses->pluck('name', 'id')->all()"
+                    placeholder="Semua mata kuliah"
+                />
 
-                <div class="flex gap-2 lg:col-span-2">
+                <div class="flex flex-wrap items-center gap-2">
                     <button type="submit"
-                        class="inline-flex items-center justify-center rounded-lg bg-[#0F6B5E] px-4 py-2 text-sm font-semibold text-white hover:bg-[#0B5D51]">
+                        class="inline-flex min-h-[44px] items-center justify-center rounded-control bg-lms-accent px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-lms-accent-hover focus:outline-none focus:ring-2 focus:ring-lms-accent focus:ring-offset-2">
                         Terapkan
                     </button>
                     <a href="{{ route('dosen.content.index', ['tab' => $tab]) }}"
-                        class="inline-flex items-center justify-center rounded-lg border border-[#DDE5E1] px-4 py-2 text-sm font-semibold text-[#52625C] hover:bg-[#F4F6F5]">
+                        class="inline-flex min-h-[44px] items-center justify-center rounded-control border border-lms-border bg-lms-surface px-4 py-2 text-sm font-semibold text-lms-text transition-colors hover:bg-lms-bg focus:outline-none focus:ring-2 focus:ring-lms-accent focus:ring-offset-2">
                         Reset
                     </a>
                 </div>
             </form>
-        </section>
+        </x-card>
 
-        <div class="flex gap-2">
+        <nav class="flex flex-wrap gap-2" aria-label="Pilih jenis konten">
             <a href="{{ route('dosen.content.index', array_merge($filterBase, ['tab' => 'materi'])) }}"
                 @class([
-                    'inline-flex items-center justify-center rounded-lg px-4 py-2 text-sm font-semibold',
-                    'bg-[#0F6B5E] text-white' => $tab === 'materi',
-                    'border border-[#DDE5E1] bg-white text-[#52625C] hover:bg-[#F4F6F5]' => $tab !== 'materi',
-                ])>
+                    'inline-flex min-h-[44px] items-center justify-center rounded-control px-4 py-2 text-sm font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-lms-accent focus:ring-offset-2',
+                    'bg-lms-accent text-white' => $tab === 'materi',
+                    'border border-lms-border bg-lms-surface text-lms-muted hover:bg-lms-bg' => $tab !== 'materi',
+                ])
+                @if ($tab === 'materi') aria-current="page" @endif>
                 Materi
             </a>
             <a href="{{ route('dosen.content.index', array_merge($filterBase, ['tab' => 'kuis'])) }}"
                 @class([
-                    'inline-flex items-center justify-center rounded-lg px-4 py-2 text-sm font-semibold',
-                    'bg-[#0F6B5E] text-white' => $tab === 'kuis',
-                    'border border-[#DDE5E1] bg-white text-[#52625C] hover:bg-[#F4F6F5]' => $tab !== 'kuis',
-                ])>
+                    'inline-flex min-h-[44px] items-center justify-center rounded-control px-4 py-2 text-sm font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-lms-accent focus:ring-offset-2',
+                    'bg-lms-accent text-white' => $tab === 'kuis',
+                    'border border-lms-border bg-lms-surface text-lms-muted hover:bg-lms-bg' => $tab !== 'kuis',
+                ])
+                @if ($tab === 'kuis') aria-current="page" @endif>
                 Kuis
             </a>
-        </div>
+        </nav>
 
-        <section class="rounded-xl border border-[#DDE5E1] bg-white">
-            <div class="flex flex-col gap-1 border-b border-[#DDE5E1] px-5 py-4 sm:flex-row sm:items-end sm:justify-between">
+        <x-card padding="p-0">
+            <div class="flex flex-col gap-1 border-b border-lms-border px-5 py-4 sm:flex-row sm:items-end sm:justify-between">
                 <div>
-                    <h2 class="text-lg font-semibold text-[#14231F]">
+                    <h2 class="text-lg font-extrabold text-lms-text">
                         Daftar {{ $tab === 'materi' ? 'Materi' : 'Kuis' }}
                     </h2>
-                    <p class="mt-1 text-sm text-[#52625C]">
+                    <p class="mt-1 text-[13px] text-lms-muted">
                         {{ $tab === 'materi'
                             ? 'Materi beserta kompetensi terkait, jika ada.'
                             : 'Jumlah soal, jumlah pengerjaan, dan rata-rata nilai kuis.' }}
                     </p>
                 </div>
-                <p class="text-sm text-[#52625C]">{{ $activeItems->total() }} data</p>
+                <p class="text-[13px] font-semibold text-lms-muted">{{ $activeItems->total() }} data</p>
             </div>
 
             @if ($activeItems->isEmpty())
-                <div class="px-5 py-12 text-center">
-                    <p class="font-semibold text-[#14231F]">
-                        {{ $search !== '' || $selectedCourse !== null
-                            ? 'Data tidak ditemukan'
-                            : 'Belum ada '.($tab === 'materi' ? 'materi' : 'kuis') }}
-                    </p>
-                    <p class="mx-auto mt-2 max-w-md text-sm text-[#52625C]">
-                        {{ $search !== '' || $selectedCourse !== null
-                            ? 'Coba ubah kata kunci atau filter yang digunakan.'
-                            : 'Data akan muncul setelah ditambahkan melalui mata kuliah.' }}
-                    </p>
-                </div>
+                <x-empty-state
+                    class="m-5"
+                    title="{{ $search !== '' || $selectedCourse !== null ? 'Data tidak ditemukan' : 'Belum ada '.($tab === 'materi' ? 'materi' : 'kuis') }}"
+                    description="{{ $search !== '' || $selectedCourse !== null
+                        ? 'Coba ubah kata kunci atau filter yang digunakan.'
+                        : 'Tambahkan data pertama melalui mata kuliah yang Anda ampu.' }}"
+                >
+                    @if ($selectedCourse !== null)
+                        <x-slot name="action">
+                            <x-button :href="$tab === 'materi'
+                                ? route('courses.materials.create', $selectedCourse)
+                                : route('courses.quizzes.create', $selectedCourse)">
+                                Tambah {{ $tab === 'materi' ? 'Materi' : 'Kuis' }}
+                            </x-button>
+                        </x-slot>
+                    @endif
+                </x-empty-state>
             @elseif ($tab === 'materi')
-                <div class="overflow-x-auto">
-                    <table class="min-w-full divide-y divide-[#DDE5E1]">
-                        <thead class="bg-[#F4F6F5]">
-                            <tr>
-                                <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-[#52625C]">Materi</th>
-                                <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-[#52625C]">Mata Kuliah</th>
-                                <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-[#52625C]">Kompetensi</th>
-                                <th class="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wide text-[#52625C]">Aksi</th>
+                <x-data-table label="Daftar materi" class="rounded-none border-0">
+                    <table class="w-full min-w-[560px] border-collapse text-left">
+                        <thead>
+                            <tr class="border-b border-lms-border">
+                                <th scope="col" class="px-3 py-3 text-left text-xs font-semibold text-lms-muted">Materi</th>
+                                <th scope="col" class="px-3 py-3 text-left text-xs font-semibold text-lms-muted">Mata Kuliah</th>
+                                <th scope="col" class="px-3 py-3 text-left text-xs font-semibold text-lms-muted">Kompetensi</th>
+                                <th scope="col" class="px-3 py-3 text-right text-xs font-semibold text-lms-muted">Aksi</th>
                             </tr>
                         </thead>
-                        <tbody class="divide-y divide-[#DDE5E1]">
+                        <tbody>
                             @foreach ($materials as $material)
-                                <tr>
-                                    <td class="px-4 py-4 text-sm">
-                                        <p class="font-semibold text-[#14231F]">{{ $material->title }}</p>
+                                <tr class="border-b border-[#EEF2F0] last:border-0">
+                                    <th scope="row" class="px-3 py-3 text-left align-top text-sm">
+                                        <p class="font-semibold text-lms-text">{{ $material->title }}</p>
                                         @if ($material->description)
-                                            <p class="mt-1 max-w-xl text-xs text-[#52625C]">{{ $material->description }}</p>
+                                            <p class="mt-1 max-w-xl text-[13px] text-lms-muted">{{ $material->description }}</p>
                                         @endif
-                                    </td>
-                                    <td class="px-4 py-4 text-sm text-[#52625C]">
+                                    </th>
+                                    <td class="px-3 py-3 align-top text-sm text-lms-muted">
                                         {{ $material->course?->name }} ({{ $material->course?->code }})
                                     </td>
-                                    <td class="px-4 py-4 text-sm text-[#52625C]">
-                                        {{ $material->competency?->name ?? 'Tanpa kompetensi' }}
+                                    <td class="px-3 py-3 align-top text-sm">
+                                        @if ($material->competency)
+                                            <x-status-tag variant="neutral" :label="$material->competency->name" />
+                                        @else
+                                            <span class="text-[13px] text-lms-muted">Tanpa kompetensi</span>
+                                        @endif
                                     </td>
-                                    <td class="px-4 py-4 text-right text-sm">
+                                    <td class="px-3 py-3 align-top text-sm">
                                         <div class="flex flex-wrap justify-end gap-2">
                                             <a href="{{ route('courses.materials.edit', [$material->course, $material]) }}"
-                                                class="inline-flex items-center rounded-lg border border-[#DDE5E1] px-3 py-1.5 text-xs font-semibold text-[#0B5D51] hover:bg-[#DDF1EC]">
-                                                Edit
+                                                class="inline-flex min-h-[44px] items-center justify-center rounded-control border border-lms-border bg-white px-3 py-2 text-[13px] font-semibold text-lms-accent-ink transition-colors hover:bg-lms-accent-soft focus:outline-none focus:ring-2 focus:ring-lms-accent focus:ring-offset-2">
+                                                Ubah
                                             </a>
 
-                                            <form action="{{ route('courses.materials.destroy', [$material->course, $material]) }}"
-                                                method="POST"
-                                                onsubmit="return confirm('Yakin ingin menghapus materi ini?')">
-                                                @csrf
-                                                @method('DELETE')
-
+                                            <x-confirm-dialog
+                                                :action="route('courses.materials.destroy', [$material->course, $material])"
+                                                title="Hapus materi?"
+                                                description="Materi ini akan dihapus permanen."
+                                            >
                                                 <button type="submit"
-                                                    class="inline-flex items-center rounded-lg bg-[#C2412D] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#A73523]">
+                                                    class="inline-flex min-h-[44px] items-center justify-center rounded-control border border-[#E4B4AB] bg-white px-3 py-2 text-[13px] font-semibold text-[#7A1F10] transition-colors hover:bg-[#FFD9D2]/40 focus:outline-none focus:ring-2 focus:ring-[#7A1F10] focus:ring-offset-2">
                                                     Hapus
                                                 </button>
-                                            </form>
+                                            </x-confirm-dialog>
                                         </div>
                                     </td>
                                 </tr>
                             @endforeach
                         </tbody>
                     </table>
-                </div>
+                </x-data-table>
             @else
-                <div class="overflow-x-auto">
-                    <table class="min-w-full divide-y divide-[#DDE5E1]">
-                        <thead class="bg-[#F4F6F5]">
-                            <tr>
-                                <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-[#52625C]">Kuis</th>
-                                <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-[#52625C]">Mata Kuliah</th>
-                                <th class="px-4 py-3 text-center text-xs font-semibold uppercase tracking-wide text-[#52625C]">Jumlah Soal</th>
-                                <th class="px-4 py-3 text-center text-xs font-semibold uppercase tracking-wide text-[#52625C]">Attempt</th>
-                                <th class="px-4 py-3 text-center text-xs font-semibold uppercase tracking-wide text-[#52625C]">Rata-rata</th>
-                                <th class="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wide text-[#52625C]">Aksi</th>
+                <x-data-table label="Daftar kuis" class="rounded-none border-0">
+                    <table class="w-full min-w-[560px] border-collapse text-left">
+                        <thead>
+                            <tr class="border-b border-lms-border">
+                                <th scope="col" class="px-3 py-3 text-left text-xs font-semibold text-lms-muted">Kuis</th>
+                                <th scope="col" class="px-3 py-3 text-left text-xs font-semibold text-lms-muted">Mata Kuliah</th>
+                                <th scope="col" class="px-3 py-3 text-center text-xs font-semibold text-lms-muted">Jumlah Soal</th>
+                                <th scope="col" class="px-3 py-3 text-center text-xs font-semibold text-lms-muted">Pengerjaan</th>
+                                <th scope="col" class="px-3 py-3 text-center text-xs font-semibold text-lms-muted">Rata-rata</th>
+                                <th scope="col" class="px-3 py-3 text-right text-xs font-semibold text-lms-muted">Aksi</th>
                             </tr>
                         </thead>
-                        <tbody class="divide-y divide-[#DDE5E1]">
+                        <tbody>
                             @foreach ($quizzes as $quiz)
-                                <tr>
-                                    <td class="px-4 py-4 text-sm">
-                                        <p class="font-semibold text-[#14231F]">{{ $quiz->title }}</p>
+                                <tr class="border-b border-[#EEF2F0] last:border-0">
+                                    <th scope="row" class="px-3 py-3 text-left align-top text-sm">
+                                        <p class="font-semibold text-lms-text">{{ $quiz->title }}</p>
                                         @if ($quiz->description)
-                                            <p class="mt-1 max-w-xl text-xs text-[#52625C]">{{ $quiz->description }}</p>
+                                            <p class="mt-1 max-w-xl text-[13px] text-lms-muted">{{ $quiz->description }}</p>
                                         @endif
-                                    </td>
-                                    <td class="px-4 py-4 text-sm text-[#52625C]">
+                                    </th>
+                                    <td class="px-3 py-3 align-top text-sm text-lms-muted">
                                         {{ $quiz->course?->name }} ({{ $quiz->course?->code }})
                                     </td>
-                                    <td class="whitespace-nowrap px-4 py-4 text-center text-sm text-[#52625C]">
+                                    <td class="whitespace-nowrap px-3 py-3 text-center align-top text-sm text-lms-muted">
                                         {{ $quiz->questions_count }}
                                     </td>
-                                    <td class="whitespace-nowrap px-4 py-4 text-center text-sm text-[#52625C]">
+                                    <td class="whitespace-nowrap px-3 py-3 text-center align-top text-sm text-lms-muted">
                                         {{ $quiz->attempts_count }}
                                     </td>
-                                    <td class="whitespace-nowrap px-4 py-4 text-center text-sm font-semibold text-[#14231F]">
-                                        {{ $quiz->average_score !== null ? (int) round((float) $quiz->average_score) : '—' }}
+                                    <td class="whitespace-nowrap px-3 py-3 text-center align-top text-sm font-semibold text-lms-text">
+                                        {{ $quiz->average_score !== null ? (int) round((float) $quiz->average_score) : '-' }}
                                     </td>
-                                    <td class="px-4 py-4 text-right text-sm">
+                                    <td class="px-3 py-3 align-top text-sm">
                                         <div class="flex flex-wrap justify-end gap-2">
                                             <a href="{{ route('courses.quizzes.questions.index', [$quiz->course, $quiz]) }}"
-                                                class="inline-flex items-center rounded-lg bg-[#0F6B5E] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#0B5D51]">
+                                                class="inline-flex min-h-[44px] items-center justify-center rounded-control border border-lms-border bg-white px-3 py-2 text-[13px] font-semibold text-lms-accent-ink transition-colors hover:bg-lms-accent-soft focus:outline-none focus:ring-2 focus:ring-lms-accent focus:ring-offset-2">
                                                 Kelola Soal
                                             </a>
 
                                             <a href="{{ route('courses.quizzes.edit', [$quiz->course, $quiz]) }}"
-                                                class="inline-flex items-center rounded-lg border border-[#DDE5E1] px-3 py-1.5 text-xs font-semibold text-[#0B5D51] hover:bg-[#DDF1EC]">
-                                                Edit
+                                                class="inline-flex min-h-[44px] items-center justify-center rounded-control border border-lms-border bg-white px-3 py-2 text-[13px] font-semibold text-lms-accent-ink transition-colors hover:bg-lms-accent-soft focus:outline-none focus:ring-2 focus:ring-lms-accent focus:ring-offset-2">
+                                                Ubah
                                             </a>
 
-                                            <form action="{{ route('courses.quizzes.destroy', [$quiz->course, $quiz]) }}"
-                                                method="POST"
-                                                onsubmit="return confirm('Yakin ingin menghapus kuis ini?')">
-                                                @csrf
-                                                @method('DELETE')
-
+                                            <x-confirm-dialog
+                                                :action="route('courses.quizzes.destroy', [$quiz->course, $quiz])"
+                                                title="Hapus kuis?"
+                                                description="Kuis ini beserta soal dan pilihan jawabannya akan ikut terhapus."
+                                            >
                                                 <button type="submit"
-                                                    class="inline-flex items-center rounded-lg bg-[#C2412D] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#A73523]">
+                                                    class="inline-flex min-h-[44px] items-center justify-center rounded-control border border-[#E4B4AB] bg-white px-3 py-2 text-[13px] font-semibold text-[#7A1F10] transition-colors hover:bg-[#FFD9D2]/40 focus:outline-none focus:ring-2 focus:ring-[#7A1F10] focus:ring-offset-2">
                                                     Hapus
                                                 </button>
-                                            </form>
+                                            </x-confirm-dialog>
                                         </div>
                                     </td>
                                 </tr>
                             @endforeach
                         </tbody>
                     </table>
-                </div>
+                </x-data-table>
             @endif
 
             @if ($activeItems->hasPages())
-                <div class="border-t border-[#DDE5E1] px-5 py-4">
-                    {{ $activeItems->links() }}
+                <div class="flex flex-col gap-3 border-t border-lms-border px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+                    <p class="text-[13px] font-semibold text-lms-muted">
+                        Halaman {{ $activeItems->currentPage() }} dari {{ $activeItems->lastPage() }}
+                    </p>
+
+                    <div class="flex flex-wrap gap-2">
+                        @if ($activeItems->onFirstPage())
+                            <span class="inline-flex min-h-[44px] items-center justify-center rounded-control border border-lms-border bg-lms-surface px-4 py-2 text-sm font-semibold text-lms-muted opacity-60">
+                                Sebelumnya
+                            </span>
+                        @else
+                            <a href="{{ $activeItems->previousPageUrl() }}"
+                                class="inline-flex min-h-[44px] items-center justify-center rounded-control border border-lms-border bg-lms-surface px-4 py-2 text-sm font-semibold text-lms-text transition-colors hover:bg-lms-bg focus:outline-none focus:ring-2 focus:ring-lms-accent focus:ring-offset-2">
+                                Sebelumnya
+                            </a>
+                        @endif
+
+                        @if ($activeItems->hasMorePages())
+                            <a href="{{ $activeItems->nextPageUrl() }}"
+                                class="inline-flex min-h-[44px] items-center justify-center rounded-control border border-lms-border bg-lms-surface px-4 py-2 text-sm font-semibold text-lms-text transition-colors hover:bg-lms-bg focus:outline-none focus:ring-2 focus:ring-lms-accent focus:ring-offset-2">
+                                Berikutnya
+                            </a>
+                        @else
+                            <span class="inline-flex min-h-[44px] items-center justify-center rounded-control border border-lms-border bg-lms-surface px-4 py-2 text-sm font-semibold text-lms-muted opacity-60">
+                                Berikutnya
+                            </span>
+                        @endif
+                    </div>
                 </div>
             @endif
-        </section>
+        </x-card>
     </div>
 </x-lecturer-dashboard-layout>

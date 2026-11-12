@@ -1,55 +1,18 @@
-<section class="space-y-6">
+<section class="space-y-4">
     <header>
-        <h2 class="text-lg font-medium text-gray-900 dark:text-gray-100">
-            {{ __('Delete Account') }}
-        </h2>
-
-        <p class="mt-1 text-sm text-gray-600 dark:text-gray-400">
-            {{ __('Once your account is deleted, all of its resources and data will be permanently deleted. Before deleting your account, please download any data or information that you wish to retain.') }}
-        </p>
+        <h2 class="text-lg font-extrabold text-lms-text">Hapus akun</h2>
+        <p class="mt-1 text-[13px] text-lms-muted">Penghapusan akun bersifat permanen. Masukkan kata sandi untuk mengonfirmasi tindakan ini.</p>
     </header>
-
-    <x-danger-button
-        x-data=""
-        x-on:click.prevent="$dispatch('open-modal', 'confirm-user-deletion')"
-    >{{ __('Delete Account') }}</x-danger-button>
-
-    <x-modal name="confirm-user-deletion" :show="$errors->userDeletion->isNotEmpty()" focusable>
-        <form method="post" action="{{ route('profile.destroy') }}" class="p-6">
-            @csrf
-            @method('delete')
-
-            <h2 class="text-lg font-medium text-gray-900 dark:text-gray-100">
-                {{ __('Are you sure you want to delete your account?') }}
-            </h2>
-
-            <p class="mt-1 text-sm text-gray-600 dark:text-gray-400">
-                {{ __('Once your account is deleted, all of its resources and data will be permanently deleted. Please enter your password to confirm you would like to permanently delete your account.') }}
-            </p>
-
-            <div class="mt-6">
-                <x-input-label for="password" value="{{ __('Password') }}" class="sr-only" />
-
-                <x-text-input
-                    id="password"
-                    name="password"
-                    type="password"
-                    class="mt-1 block w-3/4"
-                    placeholder="{{ __('Password') }}"
-                />
-
-                <x-input-error :messages="$errors->userDeletion->get('password')" class="mt-2" />
-            </div>
-
-            <div class="mt-6 flex justify-end">
-                <x-secondary-button x-on:click="$dispatch('close')">
-                    {{ __('Cancel') }}
-                </x-secondary-button>
-
-                <x-danger-button class="ms-3">
-                    {{ __('Delete Account') }}
-                </x-danger-button>
-            </div>
-        </form>
-    </x-modal>
+    <form id="profile-destroy-form" method="post" action="{{ route('profile.destroy') }}" class="max-w-xl space-y-3">
+        @csrf
+        @method('delete')
+        <div>
+            <x-input-label for="delete_account_password" value="Kata sandi" />
+            <x-text-input id="delete_account_password" name="password" type="password" class="mt-1 block w-full" autocomplete="current-password" />
+            <x-input-error :messages="$errors->userDeletion->get('password')" class="mt-1" />
+        </div>
+        <x-confirm-dialog form-id="profile-destroy-form" title="Hapus akun?" description="Akun dan data terkait akan dihapus secara permanen." confirm-label="Ya, hapus akun">
+            <button type="submit" x-on:click.prevent="openDialog($event)" class="inline-flex min-h-[44px] items-center justify-center rounded-control bg-[#7A1F10] px-4 py-2.5 text-sm font-semibold text-white focus:outline-none focus:ring-2 focus:ring-[#7A1F10] focus:ring-offset-2">Hapus akun</button>
+        </x-confirm-dialog>
+    </form>
 </section>

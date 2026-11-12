@@ -273,7 +273,35 @@ it('does not present unscored attempts as zero values', function () {
         ->assertViewHas('recentAttempts', fn ($attempts) => $attempts->isEmpty())
         ->assertViewHas('nextMaterial', null)
         ->assertDontSee($quiz->title)
-        ->assertSee('—');
+        ->assertDontSee('data-chart=', false)
+        ->assertDontSee('—')
+        ->assertDontSee('&mdash;', false)
+        ->assertDontSee('0%');
+});
+
+it('uses the configured mastery threshold for the same dashboard and analysis recommendation reason', function () {
+    config(['lms.mastery.mastered' => 70]);
+
+    $lecturer = User::factory()->dosen()->create();
+    $student = User::factory()->mahasiswa()->create();
+    [$course, , , $quiz] = makeStudentDashboardCourse($lecturer, 'Alasan');
+    [$competency, , $questions] = addStudentDashboardCompetency($course, $quiz, 'Prioritas');
+    enrollStudentDashboardCourse($student, $course);
+
+    $answers = collect($questions)->map(fn (array $question, int $index) => [
+        $question['question']->id,
+        $index < 3 ? $question['correct']->id : $question['wrong']->id,
+        $index < 3,
+    ])->all();
+    recordStudentDashboardAttemptWithAnswers($student, $quiz, $answers, 60);
+
+    $reason = sprintf('Penguasaan %s 60%%, di bawah ambang 70%%', $competency->name);
+
+    $dashboardResponse = $this->actingAs($student)->get(route('mahasiswa.dashboard'))->assertOk();
+    $analysisResponse = $this->actingAs($student)->get(route('mahasiswa.analysis'))->assertOk();
+
+    $dashboardResponse->assertSee($reason);
+    $analysisResponse->assertSee($reason);
 });
 
 it('shows clear empty states when the student has no courses and attempts', function () {
@@ -295,6 +323,7 @@ it('shows clear empty states when the student has no courses and attempts', func
         ->assertViewHas('recommendations', fn ($recommendations) => $recommendations->isEmpty())
         ->assertViewHas('recentAttempts', fn ($attempts) => $attempts->isEmpty())
         ->assertViewHas('nextMaterial', null)
+        ->assertDontSee('data-chart=', false)
         ->assertDontSee('data-chart="scoreChart"', false)
         ->assertDontSee('data-chart="competencyChart"', false);
 });

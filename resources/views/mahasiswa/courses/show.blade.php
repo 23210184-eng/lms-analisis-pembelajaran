@@ -1,4 +1,4 @@
-<x-app-layout>
+<x-student-dashboard-layout>
 
     <x-slot name="header">
         <h2 class="font-semibold text-xl text-gray-800 dark:text-gray-200 leading-tight">
@@ -6,7 +6,8 @@
         </h2>
     </x-slot>
 
-    <div class="py-12">
+    <x-page-header title="{{ $course->name }}" subtitle="{{ $course->code }} · {{ $course->lecturer?->name ?? 'Belum ditentukan' }}" />
+    <div class="py-6">
         <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
 
             <div class="bg-white dark:bg-gray-800 shadow-sm sm:rounded-lg p-6">
@@ -44,7 +45,7 @@
 
                 {{-- Materi --}}
                 <h2 class="text-xl font-semibold text-gray-900 dark:text-white">
-                    Materi Pembelajaran
+                    Materi
                 </h2>
 
                 <div class="mt-4 space-y-3">
@@ -104,6 +105,9 @@
                                 </p>
                             @endif
 
+                            @if ($quiz->relationLoaded('questions'))
+                                <p class="mt-2 text-sm text-gray-600 dark:text-gray-300">{{ $quiz->questions->count() }} soal</p>
+                            @endif
                             <div class="mt-4">
                                 <a
                                     href="{{ route('mahasiswa.quizzes.take', $quiz) }}"
@@ -139,4 +143,4 @@
         </div>
     </div>
 
-</x-app-layout>
+</x-student-dashboard-layout>

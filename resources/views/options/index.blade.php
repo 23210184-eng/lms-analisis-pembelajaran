@@ -1,109 +1,87 @@
-<x-app-layout>
-    <x-slot name="header">
-        <h2 class="font-semibold text-xl text-gray-800 dark:text-gray-200 leading-tight">
-            Pilihan Jawaban
-        </h2>
-    </x-slot>
+<x-lecturer-dashboard-layout>
+    <div class="mx-auto max-w-[1400px] space-y-6">
+        <x-page-header
+            title="Pilihan Jawaban"
+            subtitle="Pertanyaan: {{ $question->question }}"
+        >
+            <x-slot name="actions">
+                <x-button :href="route('courses.quizzes.questions.options.create', [$course, $quiz, $question])">
+                    + Tambah Pilihan
+                </x-button>
+            </x-slot>
+        </x-page-header>
 
-    <div class="py-10">
-        <div class="mx-auto max-w-5xl space-y-6 sm:px-6 lg:px-8">
+        @if (session('success'))
+            <x-alert type="success" role="alert">
+                {{ session('success') }}
+            </x-alert>
+        @endif
 
-            @if (session('success'))
-                <div class="rounded-lg border border-green-200 bg-green-50 p-4 text-sm text-green-800 dark:border-green-800 dark:bg-green-900/40 dark:text-green-200" role="status">
-                    {{ session('success') }}
-                </div>
-            @endif
+        @if (session('error'))
+            <x-alert type="error" role="alert">
+                {{ session('error') }}
+            </x-alert>
+        @endif
 
-            @if (session('error'))
-                <div class="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800 dark:border-red-800 dark:bg-red-900/40 dark:text-red-200" role="alert">
-                    {{ session('error') }}
-                </div>
-            @endif
-
-            <section class="rounded-xl border border-gray-200 bg-white p-6 shadow-sm dark:border-gray-700 dark:bg-gray-800 sm:p-8">
-                <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-                    <div class="min-w-0">
-                        <h1 class="text-2xl font-bold text-gray-900 dark:text-white">
-                            Pilihan Jawaban
-                        </h1>
-                        <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                            Pertanyaan: {{ $question->question }}
-                        </p>
-                    </div>
-
-                    <a href="{{ route('courses.quizzes.questions.options.create', [$course, $quiz, $question]) }}"
-                        class="inline-flex shrink-0 items-center justify-center rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2 dark:focus:ring-offset-gray-800">
+        @if ($options->isEmpty())
+            <x-empty-state
+                title="Belum ada pilihan jawaban"
+                description="Tambahkan pilihan jawaban pertama dan tandai satu sebagai jawaban benar."
+            >
+                <x-slot name="action">
+                    <x-button :href="route('courses.quizzes.questions.options.create', [$course, $quiz, $question])">
                         + Tambah Pilihan
-                    </a>
-                </div>
+                    </x-button>
+                </x-slot>
+            </x-empty-state>
+        @else
+            <x-data-table label="Daftar pilihan jawaban">
+                <table class="w-full min-w-[560px] border-collapse text-left">
+                    <thead>
+                        <tr class="border-b border-lms-border">
+                            <th scope="col" class="px-3 py-3 text-left text-xs font-semibold text-lms-muted">Pilihan Jawaban</th>
+                            <th scope="col" class="px-3 py-3 text-left text-xs font-semibold text-lms-muted">Status</th>
+                            <th scope="col" class="px-3 py-3 text-right text-xs font-semibold text-lms-muted">Aksi</th>
+                        </tr>
+                    </thead>
 
-                @if ($options->isEmpty())
-                    <div class="mt-6 rounded-lg border border-dashed border-gray-300 p-8 text-center dark:border-gray-600">
-                        <h2 class="font-semibold text-gray-900 dark:text-white">
-                            Belum ada pilihan jawaban
-                        </h2>
-                        <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">
-                            Belum ada pilihan jawaban untuk pertanyaan ini.
-                        </p>
-                    </div>
-                @else
-                    <div class="mt-6 space-y-4">
+                    <tbody>
                         @foreach ($options as $option)
-                            <article class="rounded-lg border border-gray-200 p-5 dark:border-gray-700">
-                                <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-                                    <div class="flex min-w-0 gap-3">
-                                        <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gray-100 text-sm font-semibold text-gray-700 dark:bg-gray-700 dark:text-gray-200">
-                                            {{ $loop->iteration }}
-                                        </span>
-
-                                        <div class="min-w-0">
-                                            <p class="font-semibold text-gray-900 dark:text-white">
-                                                {{ $option->option }}
-                                            </p>
-
-                                            @if ($option->is_correct)
-                                                <span class="mt-2 inline-flex rounded-full bg-green-100 px-2.5 py-1 text-xs font-semibold text-green-800 dark:bg-green-900/40 dark:text-green-300">
-                                                    Jawaban Benar
-                                                </span>
-                                            @else
-                                                <span class="mt-2 inline-flex rounded-full bg-gray-100 px-2.5 py-1 text-xs font-semibold text-gray-700 dark:bg-gray-700 dark:text-gray-300">
-                                                    Jawaban Salah
-                                                </span>
-                                            @endif
-                                        </div>
-                                    </div>
-
-                                    <div class="flex shrink-0 flex-wrap items-center gap-2">
+                            <tr class="border-b border-[#EEF2F0] last:border-0">
+                                <th scope="row" class="px-3 py-3 text-left align-top text-sm font-semibold text-lms-text">
+                                    {{ $option->option }}
+                                </th>
+                                <td class="px-3 py-3 align-top text-sm">
+                                    @if ($option->is_correct)
+                                        <x-status-tag variant="good" label="Jawaban benar" />
+                                    @else
+                                        <x-status-tag variant="neutral" label="Bukan jawaban benar" />
+                                    @endif
+                                </td>
+                                <td class="px-3 py-3 align-top text-sm">
+                                    <div class="flex flex-wrap justify-end gap-2">
                                         <a href="{{ route('courses.quizzes.questions.options.edit', [$course, $quiz, $question, $option]) }}"
-                                            class="inline-flex items-center justify-center rounded-lg border border-gray-300 px-3 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700">
-                                            Edit
+                                            class="inline-flex min-h-[44px] items-center justify-center rounded-control border border-lms-border bg-white px-3 py-2 text-[13px] font-semibold text-lms-accent-ink transition-colors hover:bg-lms-accent-soft focus:outline-none focus:ring-2 focus:ring-lms-accent focus:ring-offset-2">
+                                            Ubah
                                         </a>
 
-                                        <form action="{{ route('courses.quizzes.questions.options.destroy', [$course, $quiz, $question, $option]) }}"
-                                            method="POST"
-                                            onsubmit="return confirm('Yakin ingin menghapus pilihan ini?')">
-                                            @csrf
-                                            @method('DELETE')
-
+                                        <x-confirm-dialog
+                                            :action="route('courses.quizzes.questions.options.destroy', [$course, $quiz, $question, $option])"
+                                            title="Hapus pilihan jawaban?"
+                                            description="Pilihan jawaban ini akan dihapus dari pertanyaan."
+                                        >
                                             <button type="submit"
-                                                class="inline-flex items-center justify-center rounded-lg bg-red-600 px-3 py-2 text-xs font-semibold text-white hover:bg-red-500 focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-2 dark:focus:ring-offset-gray-800">
+                                                class="inline-flex min-h-[44px] items-center justify-center rounded-control border border-[#E4B4AB] bg-white px-3 py-2 text-[13px] font-semibold text-[#7A1F10] transition-colors hover:bg-[#FFD9D2]/40 focus:outline-none focus:ring-2 focus:ring-[#7A1F10] focus:ring-offset-2">
                                                 Hapus
                                             </button>
-                                        </form>
+                                        </x-confirm-dialog>
                                     </div>
-                                </div>
-                            </article>
+                                </td>
+                            </tr>
                         @endforeach
-                    </div>
-                @endif
-            </section>
-
-            <div>
-                <a href="{{ route('courses.quizzes.questions.index', [$course, $quiz]) }}" class="text-sm font-semibold text-emerald-600 hover:text-emerald-500 dark:text-emerald-400">
-                    &larr; Kembali ke daftar soal
-                </a>
-            </div>
-
-        </div>
+                    </tbody>
+                </table>
+            </x-data-table>
+        @endif
     </div>
-</x-app-layout>
+</x-lecturer-dashboard-layout>

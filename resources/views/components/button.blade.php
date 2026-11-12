@@ -1,10 +1,11 @@
 @props(['variant' => 'primary', 'href' => null, 'type' => 'button'])
 
 @php
-    $baseClasses = 'inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-[#0F6B5E] focus:ring-offset-2';
+    $baseClasses = 'inline-flex min-h-[44px] items-center justify-center gap-2 rounded-control px-4 py-2.5 text-sm font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-lms-accent focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60';
     $variantClasses = match ($variant) {
-        'secondary' => 'border border-[#DDE5E1] bg-white text-[#14231F] hover:bg-[#F4F6F5]',
-        default => 'bg-[#0F6B5E] text-white hover:bg-[#0B5D51]',
+        'secondary' => 'border border-lms-border bg-lms-surface text-lms-text hover:bg-lms-bg',
+        'danger' => 'bg-lms-danger-ink text-white hover:bg-lms-danger-ink/90',
+        default => 'bg-lms-accent text-white hover:bg-lms-accent-hover',
     };
 @endphp
 

@@ -1,92 +1,86 @@
-<x-app-layout>
-    <x-slot name="header">
-        <h2 class="font-semibold text-xl text-gray-800 dark:text-gray-200 leading-tight">
-            Tambah Pilihan Jawaban
-        </h2>
-    </x-slot>
+<x-lecturer-dashboard-layout>
+    <div class="mx-auto max-w-[1400px] space-y-6">
+        <x-page-header
+            title="Tambah Pilihan Jawaban"
+            subtitle="Kuis: {{ $quiz->title }} &middot; Mata kuliah: {{ $course->name }} ({{ $course->code }})"
+        />
 
-    <div class="py-10">
-        <div class="mx-auto max-w-3xl space-y-6 sm:px-6 lg:px-8">
-
-            <section class="rounded-xl border border-gray-200 bg-white p-6 shadow-sm dark:border-gray-700 dark:bg-gray-800 sm:p-8">
-                <div class="mb-6">
-                    <h1 class="text-2xl font-bold text-gray-900 dark:text-white">
-                        Tambah Pilihan Jawaban
-                    </h1>
-                    <p class="mt-2 rounded-lg bg-gray-50 p-4 text-sm text-gray-600 dark:bg-gray-900/40 dark:text-gray-400">
-                        Pertanyaan: {{ $question->question }}
-                    </p>
-                </div>
-
-                <form action="{{ route('courses.quizzes.questions.options.store', [$course, $quiz, $question]) }}" method="POST" class="space-y-5">
-                    @csrf
-
-                    <div>
-                        <label for="option" class="block text-sm font-medium text-gray-700 dark:text-gray-300">
-                            Pilihan Jawaban
-                        </label>
-
-                        <input type="text"
-                            name="option"
-                            id="option"
-                            value="{{ old('option') }}"
-                            required
-                            placeholder="Contoh: Mengulang blok kode"
-                            class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-emerald-500 focus:ring-emerald-500 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100">
-
-                        @error('option')
-                            <p id="option-error" class="mt-2 text-sm text-red-600 dark:text-red-400">
-                                {{ $message }}
-                            </p>
-                        @enderror
-                    </div>
-
-                    <div class="rounded-lg border border-gray-200 p-4 dark:border-gray-700">
-                        <label for="is_correct" class="flex items-start gap-3">
-                            <input type="checkbox"
-                                name="is_correct"
-                                id="is_correct"
-                                value="1"
-                                @checked(old('is_correct'))
-                                class="mt-0.5 h-4 w-4 rounded border-gray-300 text-emerald-600 focus:ring-emerald-500 dark:border-gray-600 dark:bg-gray-900">
-
-                            <span>
-                                <span class="block text-sm font-medium text-gray-700 dark:text-gray-300">
-                                    Jadikan sebagai jawaban benar
-                                </span>
-                                <span class="mt-1 block text-xs text-gray-500 dark:text-gray-400">
-                                    Tandai hanya jika pilihan ini adalah jawaban yang tepat.
-                                </span>
-                            </span>
-                        </label>
-
-                        @error('is_correct')
-                            <p id="is-correct-error" class="mt-2 text-sm text-red-600 dark:text-red-400">
-                                {{ $message }}
-                            </p>
-                        @enderror
-                    </div>
-
-                    <div class="flex flex-wrap items-center gap-3">
-                        <button type="submit"
-                            class="inline-flex items-center justify-center rounded-lg bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2 dark:focus:ring-offset-gray-800">
-                            Simpan Pilihan
-                        </button>
-
-                        <a href="{{ route('courses.quizzes.questions.options.index', [$course, $quiz, $question]) }}"
-                            class="inline-flex items-center justify-center rounded-lg border border-gray-300 px-5 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700">
-                            Batal
-                        </a>
-                    </div>
-                </form>
-            </section>
-
-            <div>
-                <a href="{{ route('courses.quizzes.questions.options.index', [$course, $quiz, $question]) }}" class="text-sm font-semibold text-emerald-600 hover:text-emerald-500 dark:text-emerald-400">
-                    &larr; Kembali ke daftar pilihan jawaban
-                </a>
+        <x-card class="max-w-[720px]">
+            <div class="mb-5 rounded-control border border-lms-border bg-lms-bg p-4">
+                <p class="text-[13px] font-semibold text-lms-muted">Pertanyaan</p>
+                <p class="mt-1 text-sm font-semibold text-lms-text">{{ $question->question }}</p>
             </div>
 
-        </div>
+            <form method="POST" action="{{ route('courses.quizzes.questions.options.store', [$course, $quiz, $question]) }}" class="space-y-5">
+                @csrf
+
+                <div class="space-y-1.5">
+                    <label for="option" class="block text-[13px] font-semibold text-lms-text">
+                        Pilihan Jawaban
+                    </label>
+
+                    <input
+                        type="text"
+                        id="option"
+                        name="option"
+                        value="{{ old('option') }}"
+                        required
+                        placeholder="Contoh: Mengulang blok kode"
+                        @class([
+                            'block h-11 min-h-[44px] w-full rounded-control border bg-lms-surface px-3 text-sm text-lms-text focus:outline-none focus:ring-2 focus:ring-lms-accent focus:ring-offset-2',
+                            'border-[#E4B4AB] focus:border-[#E4B4AB]' => $errors->has('option'),
+                            'border-[#CBD6D1] focus:border-lms-accent' => ! $errors->has('option'),
+                        ])
+                    >
+
+                    <p class="text-[13px] text-lms-muted">
+                        Tulis pilihan jawaban secara singkat dan jelas.
+                    </p>
+
+                    @error('option')
+                        <p id="option-error" class="text-[13px] font-medium text-[#7A1F10]" role="alert">
+                            {{ $message }}
+                        </p>
+                    @enderror
+                </div>
+
+                <div @class([
+                    'rounded-control border p-4',
+                    'border-[#E4B4AB] bg-[#FFD9D2]/20' => $errors->has('is_correct'),
+                    'border-lms-border bg-lms-surface' => ! $errors->has('is_correct'),
+                ])>
+                    <label for="is_correct" class="flex items-start gap-3">
+                        <input
+                            type="checkbox"
+                            name="is_correct"
+                            id="is_correct"
+                            value="1"
+                            @checked(old('is_correct'))
+                            class="mt-0.5 h-4 w-4 rounded border-[#CBD6D1] text-lms-accent focus:ring-lms-accent"
+                        >
+
+                        <span>
+                            <span class="block text-[13px] font-semibold text-lms-text">
+                                Jadikan sebagai jawaban benar
+                            </span>
+                            <span class="mt-1 block text-[13px] text-lms-muted">
+                                Tandai hanya jika pilihan ini adalah jawaban yang tepat. Satu soal hanya boleh memiliki satu jawaban benar.
+                            </span>
+                        </span>
+                    </label>
+
+                    @error('is_correct')
+                        <p id="is-correct-error" class="mt-2 text-[13px] font-medium text-[#7A1F10]" role="alert">
+                            {{ $message }}
+                        </p>
+                    @enderror
+                </div>
+
+                <div class="flex flex-wrap items-center gap-3 pt-2">
+                    <x-button type="submit">Simpan</x-button>
+                    <x-button variant="secondary" :href="route('courses.quizzes.questions.options.index', [$course, $quiz, $question])">Batal</x-button>
+                </div>
+            </form>
+        </x-card>
     </div>
-</x-app-layout>
+</x-lecturer-dashboard-layout>

@@ -1,137 +1,94 @@
-<x-app-layout>
+<x-student-dashboard-layout>
+    <div class="mx-auto max-w-[1400px] space-y-5">
+        <x-page-header title="Nilai & Capaian" subtitle="Riwayat kuis dan nilai yang pernah kamu kerjakan" />
 
-    <x-slot name="header">
-        <h2 class="font-semibold text-xl text-gray-800 dark:text-gray-200 leading-tight">
-            Riwayat Kuis
-        </h2>
-    </x-slot>
+        <section class="rounded-card border border-lms-border bg-white p-[22px]">
+            <form method="GET" action="{{ route('mahasiswa.quizzes.history') }}" class="flex flex-wrap items-end gap-3">
+                <x-select-field
+                    label="Mata kuliah"
+                    name="course"
+                    :value="$course?->id"
+                    :options="$courses->pluck('name', 'id')"
+                    placeholder="Semua mata kuliah"
+                    class="min-w-[240px]"
+                />
+                <x-button type="submit">Terapkan</x-button>
+            </form>
 
-    <div class="py-12">
-        <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
-
-            <div class="bg-white dark:bg-gray-800 shadow-sm sm:rounded-lg p-6">
-
-                <h1 class="text-2xl font-bold text-gray-900 dark:text-white">
-                    Riwayat Pengerjaan Kuis
-                </h1>
-
-                <p class="mt-2 text-gray-600 dark:text-gray-400">
-                    Berikut adalah riwayat pengerjaan kuis yang telah kamu lakukan.
-                </p>
-                <form method="GET" action="{{ route('mahasiswa.quizzes.history') }}">
-                    <label for="course">Filter mata kuliah</label>
-                    <select id="course" name="course">
-                        <option value="">Semua mata kuliah</option>
-                        @foreach ($courses as $availableCourse)
-                            <option value="{{ $availableCourse->id }}" @selected($course?->is($availableCourse))>{{ $availableCourse->name }}</option>
-                        @endforeach
-                    </select>
-                    <button type="submit">Terapkan</button>
-                </form>
-
-                <div class="mt-6 overflow-x-auto">
-
-                    @if ($attempts->isEmpty())
-
-                        <div class="p-4 bg-gray-100 dark:bg-gray-700 rounded-lg">
-                            <p class="text-gray-700 dark:text-gray-300">
-                                Belum ada riwayat pengerjaan kuis.
-                            </p>
-                        </div>
-
-                    @else
-
-                        <table class="w-full text-left border-collapse">
-
-                            <thead>
-                                <tr class="border-b border-gray-200 dark:border-gray-700">
-                                    <th class="p-3 text-gray-700 dark:text-gray-300">
-                                        No
-                                    </th>
-
-                                    <th class="p-3 text-gray-700 dark:text-gray-300">
-                                        Kuis
-                                    </th>
-
-                                    <th class="p-3 text-gray-700 dark:text-gray-300">
-                                        Nilai
-                                    </th>
-
-                                    <th class="p-3 text-gray-700 dark:text-gray-300">
-                                        Tanggal
-                                    </th>
-
-                                    <th class="p-3 text-gray-700 dark:text-gray-300">
-                                        Aksi
-                                    </th>
+            @if ($attempts->isEmpty())
+                <div class="mt-5">
+                    <x-empty-state title="Belum ada riwayat kuis" description="Kerjakan kuis dari mata kuliah yang kamu ikuti untuk melihat nilai dan hasilnya di sini.">
+                        <x-slot name="action"><x-button :href="route('mahasiswa.courses.index')">Cari kuis</x-button></x-slot>
+                    </x-empty-state>
+                </div>
+            @else
+                @php
+                    $coursesById = $courses->keyBy('id');
+                @endphp
+                <div class="mt-5 overflow-x-auto">
+                    <table class="w-full min-w-[560px] border-collapse text-left">
+                        <thead>
+                            <tr class="border-b border-lms-border text-[12px] font-semibold text-lms-muted">
+                                <th scope="col" class="px-3 py-3">Kuis</th>
+                                <th scope="col" class="px-3 py-3">Mata kuliah</th>
+                                <th scope="col" class="px-3 py-3">Nilai</th>
+                                <th scope="col" class="px-3 py-3">Tanggal</th>
+                                <th scope="col" class="px-3 py-3">Status</th>
+                                <th scope="col" class="px-3 py-3 text-right">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach ($attempts as $attempt)
+                                @php
+                                    $score = $attempt->score;
+                                    $status = $score === null
+                                        ? 'Belum dinilai'
+                                        : ($score >= config('lms.mastery.mastered')
+                                            ? config('lms.status_labels.mastered')
+                                            : ($score >= config('lms.mastery.practice')
+                                                ? config('lms.status_labels.practice')
+                                                : config('lms.status_labels.not_mastered')));
+                                    $statusVariant = match ($status) {
+                                        config('lms.status_labels.mastered') => 'good',
+                                        config('lms.status_labels.practice') => 'warning',
+                                        config('lms.status_labels.not_mastered') => 'risk',
+                                        default => 'neutral',
+                                    };
+                                    $courseName = $coursesById->get($attempt->quiz?->course_id)?->name ?? '-';
+                                @endphp
+                                <tr class="border-b border-[#EEF2F0] last:border-0">
+                                    <th scope="row" class="px-3 py-3 text-sm font-bold text-lms-text">{{ $attempt->quiz?->title ?? 'Kuis' }}</th>
+                                    <td class="px-3 py-3 text-sm text-lms-muted">{{ $courseName }}</td>
+                                    <td class="px-3 py-3 text-sm font-semibold text-lms-text">{{ $score !== null ? $score : 'Belum dinilai' }}</td>
+                                    <td class="px-3 py-3 text-sm text-lms-muted">{{ $attempt->created_at?->format('d-m-Y H:i') ?? '-' }}</td>
+                                    <td class="px-3 py-3"><x-status-tag :variant="$statusVariant" :label="$status" /></td>
+                                    <td class="px-3 py-3 text-right">
+                                        <x-button variant="secondary" :href="route('mahasiswa.quizzes.result', $attempt)">Lihat hasil</x-button>
+                                    </td>
                                 </tr>
-                            </thead>
-
-                            <tbody>
-
-                                @foreach ($attempts as $attempt)
-
-                                    <tr class="border-b border-gray-200 dark:border-gray-700">
-
-                                        <td class="p-3 text-gray-900 dark:text-gray-100">
-                                            {{ $loop->iteration }}
-                                        </td>
-
-                                        <td class="p-3 text-gray-900 dark:text-gray-100">
-                                            {{ $attempt->quiz->title }}
-                                        </td>
-
-                                        <td class="p-3 font-semibold text-gray-900 dark:text-gray-100">
-                                            {{ $attempt->score ?? 'Belum dinilai' }}
-                                        </td>
-
-                                        <td class="p-3 text-gray-600 dark:text-gray-400">
-                                            {{ $attempt->created_at->format('d-m-Y H:i') }}
-                                        </td>
-
-                                        <td class="p-3">
-
-                                            <a
-                                                href="{{ route('mahasiswa.quizzes.result', $attempt) }}"
-                                                class="inline-flex items-center px-4 py-2 bg-blue-600 text-white rounded-md font-semibold text-xs uppercase tracking-widest hover:bg-blue-500"
-                                            >
-                                                Lihat Hasil
-                                            </a>
-
-                                        </td>
-
-                                    </tr>
-
-                                @endforeach
-
-                            </tbody>
-
-                        </table>
-
-                    @endif
-
+                            @endforeach
+                        </tbody>
+                    </table>
                 </div>
+            @endif
 
-                @if ($attempts->hasPages())
-                    <div class="mt-6">
-                        {{ $attempts->links() }}
+            @if ($attempts->hasPages())
+                <nav class="mt-5 flex flex-wrap items-center justify-between gap-3" aria-label="Pagination riwayat kuis">
+                    <p class="text-[13px] text-lms-muted">Halaman {{ $attempts->currentPage() }} dari {{ $attempts->lastPage() }}</p>
+                    <div class="flex gap-2">
+                        @if ($attempts->previousPageUrl())
+                            <x-button variant="secondary" :href="$attempts->previousPageUrl()">Sebelumnya</x-button>
+                        @else
+                            <span class="inline-flex min-h-[44px] items-center rounded-control border border-lms-border px-4 text-sm text-lms-muted" aria-disabled="true">Sebelumnya</span>
+                        @endif
+                        @if ($attempts->nextPageUrl())
+                            <x-button variant="secondary" :href="$attempts->nextPageUrl()">Berikutnya</x-button>
+                        @else
+                            <span class="inline-flex min-h-[44px] items-center rounded-control border border-lms-border px-4 text-sm text-lms-muted" aria-disabled="true">Berikutnya</span>
+                        @endif
                     </div>
-                @endif
-
-                <div class="mt-8">
-
-                    <a
-                        href="{{ route('mahasiswa.dashboard') }}"
-                        class="text-blue-600 hover:text-blue-800"
-                    >
-                        &larr; Kembali ke Dashboard
-                    </a>
-
-                </div>
-
-            </div>
-
-        </div>
+                </nav>
+            @endif
+        </section>
     </div>
-
-</x-app-layout>
+</x-student-dashboard-layout>

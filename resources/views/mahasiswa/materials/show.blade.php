@@ -1,4 +1,4 @@
-<x-app-layout>
+<x-student-dashboard-layout>
 
     <x-slot name="header">
         <h2 class="font-semibold text-xl text-gray-800 dark:text-gray-200 leading-tight">
@@ -6,7 +6,8 @@
         </h2>
     </x-slot>
 
-    <div class="py-12">
+    <x-page-header title="{{ $material->title }}" />
+    <div class="py-6">
         <div class="max-w-5xl mx-auto sm:px-6 lg:px-8">
 
             <div class="bg-white dark:bg-gray-800 shadow-sm sm:rounded-lg p-6">
@@ -40,7 +41,7 @@
                             Isi Materi
                         </h3>
 
-                        <div class="mt-2 text-gray-700 dark:text-gray-300 whitespace-pre-line">
+                        <div class="mt-2 max-w-[720px] text-gray-700 dark:text-gray-300 whitespace-pre-line">
                             {{ $material->content }}
                         </div>
                     </div>
@@ -60,4 +61,4 @@
         </div>
     </div>
 
-</x-app-layout>
+</x-student-dashboard-layout>

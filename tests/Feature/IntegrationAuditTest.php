@@ -135,7 +135,7 @@ it('does not show an unassessed course average as zero percent', function () {
         ->get(route('mahasiswa.analysis'))
         ->assertOk()
         ->assertSee('Belum ada data jawaban kuis untuk mata kuliah ini.')
-        ->assertSee('&mdash;', false)
+        ->assertDontSee('&mdash;', false)
         ->assertDontSee('0%');
 });
 
@@ -147,13 +147,16 @@ it('shows validation feedback and keeps selections when a quiz submission is inc
 
     enrollIntegrationAuditStudent($student, $course);
 
-    $this->actingAs($student)
+    $response = $this->actingAs($student)
         ->from(route('mahasiswa.quizzes.take', $quiz))
         ->followingRedirects()
         ->post(route('mahasiswa.quizzes.submit', $quiz), [])
         ->assertOk()
         ->assertSee('Jawaban belum lengkap atau tidak valid.')
-        ->assertSee('Jawaban untuk soal nomor 1 wajib dipilih.');
+        ->assertSee('Jawaban untuk soal nomor 1 wajib dipilih.')
+        ->assertSee('Terjawab 0 dari 1');
+
+    expect(substr_count($response->getContent(), 'Jawaban untuk soal nomor 1 wajib dipilih.'))->toBe(2);
 
     expect(QuizAttempt::where('student_id', $student->id)->count())->toBe(0);
 });
@@ -169,6 +172,8 @@ it('keeps selected answers when returning to the quiz page', function () {
         ->withSession(['_old_input' => ['question_'.$question->id => $correctOption->id]])
         ->get(route('mahasiswa.quizzes.take', $quiz))
         ->assertOk()
+        ->assertSee('Terjawab 1 dari 1')
+        ->assertSee('name="question_'.$question->id.'"', false)
         ->assertSee('checked', false);
 });
 
@@ -192,6 +197,7 @@ it('blocks a quiz with an optionless question without creating an attempt', func
         ->get(route('mahasiswa.quizzes.take', $quiz))
         ->assertOk()
         ->assertSee('belum siap dikerjakan')
+        ->assertSee('Kembali ke mata kuliah')
         ->assertDontSee('Submit Kuis');
 });
 

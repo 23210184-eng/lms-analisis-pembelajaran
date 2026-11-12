@@ -91,6 +91,43 @@ it('returns the expected latest, highest, and difference for three scored attemp
         ->and($trend['selisih_terhadap_sebelumnya'])->toBe(-15);
 });
 
+it('shows course and mastery status in history and renders saved answers in the result review', function () {
+    $lecturer = User::factory()->dosen()->create();
+    $student = User::factory()->mahasiswa()->create();
+    [$course, , $quiz, $question, $correct, $wrong] = createB9StudentData($student, $lecturer, 'RiwayatStatus');
+
+    $attempts = collect([85, 65, 50, null])->map(function (?int $score) use ($quiz, $student, $question, $correct, $wrong) {
+        $attempt = QuizAttempt::create(['quiz_id' => $quiz->id, 'student_id' => $student->id, 'score' => $score]);
+        $attempt->answers()->create([
+            'question_id' => $question->id,
+            'option_id' => $score === 50 ? $wrong->id : $correct->id,
+            'is_correct' => $score !== 50,
+        ]);
+
+        return $attempt;
+    });
+
+    $this->actingAs($student)
+        ->get(route('mahasiswa.quizzes.history'))
+        ->assertOk()
+        ->assertSee($course->name)
+        ->assertSee('Dikuasai')
+        ->assertSee('Perlu Latihan')
+        ->assertSee('Belum Dikuasai')
+        ->assertSee('Belum dinilai')
+        ->assertSee('Lihat hasil');
+
+    $this->actingAs($student)
+        ->get(route('mahasiswa.quizzes.result', $attempts->first()))
+        ->assertOk()
+        ->assertSee('Review Jawaban')
+        ->assertSee('Jawabanmu')
+        ->assertSee('Jawaban Benar')
+        ->assertSee('Benar')
+        ->assertSee('Kerjakan Lagi')
+        ->assertSee(route('mahasiswa.quizzes.take', $quiz), false);
+});
+
 it('filters progress and history by owned courses and rejects other or unknown courses', function () {
     $lecturer = User::factory()->dosen()->create();
     $student = User::factory()->mahasiswa()->create();

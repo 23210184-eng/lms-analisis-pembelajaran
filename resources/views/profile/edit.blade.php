@@ -1,29 +1,14 @@
-<x-app-layout>
-    <x-slot name="header">
-        <h2 class="font-semibold text-xl text-gray-800 dark:text-gray-200 leading-tight">
-            {{ __('Profil') }}
-        </h2>
-    </x-slot>
-
-    <div class="py-12">
-        <div class="max-w-7xl mx-auto sm:px-6 lg:px-8 space-y-6">
-            <div class="p-4 sm:p-8 bg-white dark:bg-gray-800 shadow sm:rounded-lg">
-                <div class="max-w-xl">
-                    @include('profile.partials.update-profile-information-form')
-                </div>
-            </div>
-
-            <div class="p-4 sm:p-8 bg-white dark:bg-gray-800 shadow sm:rounded-lg">
-                <div class="max-w-xl">
-                    @include('profile.partials.update-password-form')
-                </div>
-            </div>
-
-            <div class="p-4 sm:p-8 bg-white dark:bg-gray-800 shadow sm:rounded-lg">
-                <div class="max-w-xl">
-                    @include('profile.partials.delete-user-form')
-                </div>
-            </div>
-        </div>
+<x-dynamic-component :component="Auth::user()->isDosen() ? 'lecturer-dashboard-layout' : 'student-dashboard-layout'">
+    <div class="space-y-5">
+        <x-page-header title="Profil" subtitle="Kelola informasi akun dan keamanan kata sandimu." />
+        <section class="rounded-card border border-lms-border bg-white p-5 sm:p-[22px]">
+            @include('profile.partials.update-profile-information-form')
+        </section>
+        <section class="rounded-card border border-lms-border bg-white p-5 sm:p-[22px]">
+            @include('profile.partials.update-password-form')
+        </section>
+        <section class="rounded-card border border-lms-border bg-white p-5 sm:p-[22px]">
+            @include('profile.partials.delete-user-form')
+        </section>
     </div>
-</x-app-layout>
+</x-dynamic-component>

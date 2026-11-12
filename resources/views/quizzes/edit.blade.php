@@ -1,83 +1,76 @@
-<x-app-layout>
-    <x-slot name="header">
-        <h2 class="font-semibold text-xl text-gray-800 dark:text-gray-200 leading-tight">
-            Edit Kuis
-        </h2>
-    </x-slot>
+<x-lecturer-dashboard-layout>
+    <div class="mx-auto max-w-[1400px] space-y-6">
+        <x-page-header
+            title="Ubah Kuis"
+            subtitle="Mata kuliah: {{ $course->name }} ({{ $course->code }})"
+        />
 
-    <div class="py-10">
-        <div class="mx-auto max-w-3xl space-y-6 sm:px-6 lg:px-8">
+        <x-card class="max-w-[720px]">
+            <form method="POST" action="{{ route('courses.quizzes.update', [$course, $quiz]) }}" class="space-y-5">
+                @csrf
+                @method('PUT')
 
-            <section class="rounded-xl border border-gray-200 bg-white p-6 shadow-sm dark:border-gray-700 dark:bg-gray-800 sm:p-8">
-                <div class="mb-6">
-                    <h1 class="text-2xl font-bold text-gray-900 dark:text-white">
-                        Edit Kuis
-                    </h1>
-                    <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                        Mata Kuliah: {{ $course->name }}
+                <div class="space-y-1.5">
+                    <label for="title" class="block text-[13px] font-semibold text-lms-text">
+                        Judul Kuis
+                    </label>
+
+                    <input
+                        type="text"
+                        name="title"
+                        id="title"
+                        value="{{ old('title', $quiz->title) }}"
+                        required
+                        @class([
+                            'block h-11 min-h-[44px] w-full rounded-control border bg-lms-surface px-3 text-sm text-lms-text focus:outline-none focus:ring-2 focus:ring-lms-accent focus:ring-offset-2',
+                            'border-[#E4B4AB] focus:border-[#E4B4AB]' => $errors->has('title'),
+                            'border-[#CBD6D1] focus:border-lms-accent' => ! $errors->has('title'),
+                        ])
+                    >
+
+                    <p class="text-[13px] text-lms-muted">
+                        Judul akan tampil pada daftar kuis mahasiswa.
                     </p>
+
+                    @error('title')
+                        <p id="title-error" class="text-[13px] font-medium text-[#7A1F10]" role="alert">
+                            {{ $message }}
+                        </p>
+                    @enderror
                 </div>
 
-                <form action="{{ route('courses.quizzes.update', [$course, $quiz]) }}" method="POST" class="space-y-5">
-                    @csrf
-                    @method('PUT')
+                <div class="space-y-1.5">
+                    <label for="description" class="block text-[13px] font-semibold text-lms-text">
+                        Deskripsi
+                    </label>
 
-                    <div>
-                        <label for="title" class="block text-sm font-medium text-gray-700 dark:text-gray-300">
-                            Judul Kuis
-                        </label>
+                    <textarea
+                        name="description"
+                        id="description"
+                        rows="4"
+                        @class([
+                            'block min-h-[110px] w-full rounded-control border bg-lms-surface px-3 py-2.5 text-sm text-lms-text focus:outline-none focus:ring-2 focus:ring-lms-accent focus:ring-offset-2',
+                            'border-[#E4B4AB] focus:border-[#E4B4AB]' => $errors->has('description'),
+                            'border-[#CBD6D1] focus:border-lms-accent' => ! $errors->has('description'),
+                        ])
+                    >{{ old('description', $quiz->description) }}</textarea>
 
-                        <input type="text"
-                            name="title"
-                            id="title"
-                            value="{{ old('title', $quiz->title) }}"
-                            required
-                            class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-emerald-500 focus:ring-emerald-500 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100">
+                    <p class="text-[13px] text-lms-muted">
+                        Opsional. Jelaskan cakupan atau tujuan kuis.
+                    </p>
 
-                        @error('title')
-                            <p id="title-error" class="mt-2 text-sm text-red-600 dark:text-red-400">
-                                {{ $message }}
-                            </p>
-                        @enderror
-                    </div>
+                    @error('description')
+                        <p id="description-error" class="text-[13px] font-medium text-[#7A1F10]" role="alert">
+                            {{ $message }}
+                        </p>
+                    @enderror
+                </div>
 
-                    <div>
-                        <label for="description" class="block text-sm font-medium text-gray-700 dark:text-gray-300">
-                            Deskripsi
-                        </label>
-
-                        <textarea name="description"
-                            id="description"
-                            rows="4"
-                            class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-emerald-500 focus:ring-emerald-500 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100">{{ old('description', $quiz->description) }}</textarea>
-
-                        @error('description')
-                            <p id="description-error" class="mt-2 text-sm text-red-600 dark:text-red-400">
-                                {{ $message }}
-                            </p>
-                        @enderror
-                    </div>
-
-                    <div class="flex flex-wrap items-center gap-3">
-                        <button type="submit"
-                            class="inline-flex items-center justify-center rounded-lg bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2 dark:focus:ring-offset-gray-800">
-                            Update Kuis
-                        </button>
-
-                        <a href="{{ route('courses.quizzes.index', $course) }}"
-                            class="inline-flex items-center justify-center rounded-lg border border-gray-300 px-5 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700">
-                            Batal
-                        </a>
-                    </div>
-                </form>
-            </section>
-
-            <div>
-                <a href="{{ route('courses.quizzes.index', $course) }}" class="text-sm font-semibold text-emerald-600 hover:text-emerald-500 dark:text-emerald-400">
-                    &larr; Kembali ke daftar kuis
-                </a>
-            </div>
-
-        </div>
+                <div class="flex flex-wrap items-center gap-3 pt-2">
+                    <x-button type="submit">Simpan</x-button>
+                    <x-button variant="secondary" :href="route('courses.quizzes.index', $course)">Batal</x-button>
+                </div>
+            </form>
+        </x-card>
     </div>
-</x-app-layout>
+</x-lecturer-dashboard-layout>
