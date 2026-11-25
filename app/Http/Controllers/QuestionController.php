@@ -101,13 +101,13 @@ class QuestionController extends Controller
     {
         $this->authorize('manage', $course);
 
-        if ($question->answers()->exists()) {
+        if ($question->answers()->exists() || $question->quiz->attempts()->exists()) {
             return redirect()
                 ->route('courses.quizzes.questions.index', [
                     'course' => $course->id,
                     'quiz' => $quiz->id,
                 ])
-                ->with('error', 'Pertanyaan tidak dapat dihapus karena sudah memiliki riwayat jawaban mahasiswa.');
+                ->with('error', 'Pertanyaan tidak dapat dihapus karena sudah memiliki riwayat jawaban atau kuis ini sudah dikerjakan mahasiswa.');
         }
 
         $question->delete();

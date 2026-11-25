@@ -16,6 +16,7 @@
         <div>
             <x-input-label for="password" value="Kata sandi" />
             <x-text-input id="password" class="mt-1 block w-full" type="password" name="password" required autocomplete="new-password" />
+            <p class="mt-1 text-[13px] text-lms-muted">Gunakan minimal 8 karakter.</p>
             <x-input-error :messages="$errors->get('password')" class="mt-1" />
         </div>
         <div>

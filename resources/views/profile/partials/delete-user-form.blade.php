@@ -3,6 +3,9 @@
         <h2 class="text-lg font-extrabold text-lms-text">Hapus akun</h2>
         <p class="mt-1 text-[13px] text-lms-muted">Penghapusan akun bersifat permanen. Masukkan kata sandi untuk mengonfirmasi tindakan ini.</p>
     </header>
+    @if ($errors->userDeletion->has('account'))
+        <x-alert variant="error">{{ $errors->userDeletion->first('account') }}</x-alert>
+    @endif
     <form id="profile-destroy-form" method="post" action="{{ route('profile.destroy') }}" class="max-w-xl space-y-3">
         @csrf
         @method('delete')

@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Controllers\QuizController;
+use App\Models\Quiz;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -47,4 +49,13 @@ expect()->extend('toBeOne', function () {
 function something()
 {
     // ..
+}
+
+function quizSubmissionToken(Quiz $quiz): string
+{
+    $token = session(QuizController::SUBMISSION_TOKEN_SESSION_PREFIX.$quiz->id);
+
+    expect($token)->toBeString();
+
+    return $token;
 }

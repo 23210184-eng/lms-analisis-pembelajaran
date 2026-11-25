@@ -2,10 +2,13 @@
 
 use App\Models\Competency;
 use App\Models\Course;
+use App\Models\Enrollment;
 use App\Models\Option;
 use App\Models\Question;
 use App\Models\Quiz;
+use App\Models\QuizAttempt;
 use App\Models\User;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Str;
 
 function makeStructureWithoutHistory(User $dosen): array
@@ -57,6 +60,19 @@ it('blocks deleting a competency that already has answer history', function () {
     $this->assertDatabaseHas('competencies', ['id' => $competency->id]);
 });
 
+it('blocks deleting a competency that is already used by a quiz question', function () {
+    $dosen = User::factory()->dosen()->create();
+    [$course, $competency, , $question] = makeStructureWithoutHistory($dosen);
+
+    $this->actingAs($dosen)
+        ->delete(route('courses.competencies.destroy', [$course, $competency]))
+        ->assertRedirect(route('courses.competencies.index', $course))
+        ->assertSessionHas('error', 'Kompetensi tidak dapat dihapus karena sudah digunakan dalam kuis atau materi pembelajaran.');
+
+    $this->assertDatabaseHas('competencies', ['id' => $competency->id]);
+    $this->assertDatabaseHas('questions', ['id' => $question->id]);
+});
+
 it('blocks deleting a question that already has answer history', function () {
     $this->seed();
 
@@ -75,6 +91,26 @@ it('blocks deleting a question that already has answer history', function () {
 
     $this->assertDatabaseHas('questions', ['id' => $question->id]);
     $this->assertDatabaseHas('answers', ['question_id' => $question->id]);
+});
+
+it('blocks deleting a question when its quiz already has an attempt without answers', function () {
+    $dosen = User::factory()->dosen()->create();
+    $student = User::factory()->mahasiswa()->create();
+    [$course, , $quiz, $question] = makeStructureWithoutHistory($dosen);
+
+    $attempt = QuizAttempt::create([
+        'quiz_id' => $quiz->id,
+        'student_id' => $student->id,
+        'score' => null,
+    ]);
+
+    $this->actingAs($dosen)
+        ->delete(route('courses.quizzes.questions.destroy', [$course, $quiz, $question]))
+        ->assertRedirect(route('courses.quizzes.questions.index', [$course, $quiz]))
+        ->assertSessionHas('error', 'Pertanyaan tidak dapat dihapus karena sudah memiliki riwayat jawaban atau kuis ini sudah dikerjakan mahasiswa.');
+
+    $this->assertDatabaseHas('questions', ['id' => $question->id]);
+    $this->assertDatabaseHas('quiz_attempts', ['id' => $attempt->id]);
 });
 
 it('blocks deleting an option that already has answer history', function () {
@@ -135,9 +171,60 @@ it('blocks deleting a course that already has attempt history', function () {
     $this->assertDatabaseHas('quiz_attempts', ['id' => $attemptId]);
 });
 
-it('allows deleting a competency without answer history', function () {
+it('blocks deleting a course that already has enrolled students', function () {
     $dosen = User::factory()->dosen()->create();
-    [$course, $competency] = makeStructureWithoutHistory($dosen);
+    $student = User::factory()->mahasiswa()->create();
+    [$course] = makeStructureWithoutHistory($dosen);
+
+    Enrollment::create([
+        'student_id' => $student->id,
+        'course_id' => $course->id,
+    ]);
+
+    $this->actingAs($dosen)
+        ->delete(route('courses.destroy', $course))
+        ->assertRedirect(route('courses.index'))
+        ->assertSessionHas('error', 'Mata kuliah tidak dapat dihapus karena sudah memiliki mahasiswa terdaftar.');
+
+    $this->assertDatabaseHas('courses', ['id' => $course->id]);
+    $this->assertDatabaseHas('enrollments', [
+        'student_id' => $student->id,
+        'course_id' => $course->id,
+    ]);
+});
+
+it('keeps quiz history when a quiz is deleted outside the controller', function () {
+    $dosen = User::factory()->dosen()->create();
+    $student = User::factory()->mahasiswa()->create();
+    [, , $quiz] = makeStructureWithoutHistory($dosen);
+
+    $attempt = QuizAttempt::create([
+        'quiz_id' => $quiz->id,
+        'student_id' => $student->id,
+        'score' => 100,
+    ]);
+
+    $thrown = null;
+
+    try {
+        $quiz->delete();
+    } catch (QueryException $exception) {
+        $thrown = $exception;
+    }
+
+    expect($thrown)->not->toBeNull();
+
+    $this->assertDatabaseHas('quizzes', ['id' => $quiz->id]);
+    $this->assertDatabaseHas('quiz_attempts', ['id' => $attempt->id]);
+});
+
+it('allows deleting a competency that is not used by any quiz or material', function () {
+    $dosen = User::factory()->dosen()->create();
+    [$course] = makeStructureWithoutHistory($dosen);
+
+    $competency = $course->competencies()->create([
+        'name' => 'Kompetensi Belum Digunakan',
+    ]);
 
     $this->actingAs($dosen)
         ->delete(route('courses.competencies.destroy', [$course, $competency]))

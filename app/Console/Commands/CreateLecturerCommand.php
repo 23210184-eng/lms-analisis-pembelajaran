@@ -9,7 +9,9 @@ use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rules\Password;
 
 #[Signature('lms:create-lecturer {name : Nama lengkap dosen} {email : Alamat email dosen}')]
 #[Description('Membuat akun dosen dengan password acak atau yang diminta secara interaktif')]
@@ -48,6 +50,18 @@ class CreateLecturerCommand extends Command
 
             $this->line("Password akun: {$password}");
             $this->line('Simpan password ini dan sampaikan kepada dosen yang bersangkutan.');
+        } else {
+            $validator = Validator::make(
+                ['password' => $password],
+                ['password' => [Password::defaults()]],
+                ['password.min' => 'Kata sandi dosen minimal 8 karakter.'],
+            );
+
+            if ($validator->fails()) {
+                $this->error($validator->errors()->first('password') ?? 'Kata sandi dosen tidak memenuhi kebijakan keamanan.');
+
+                return self::FAILURE;
+            }
         }
 
         $user = User::create([

@@ -60,6 +60,7 @@
             x-on:keydown.escape.window="if (confirmSubmitOpen) { confirmSubmitOpen = false; $refs.submitButton.focus(); }"
         >
             @csrf
+            <input type="hidden" name="submission_token" value="{{ $submissionToken }}">
             <div class="space-y-4">
                 @foreach ($quiz->questions as $index => $question)
                     @php

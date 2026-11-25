@@ -82,10 +82,10 @@ class CompetencyController extends Controller
         abort_unless($competency->course_id === $course->id, 404);
         $this->authorize('manage', $course);
 
-        if ($competency->questions()->whereHas('answers')->exists()) {
+        if ($competency->questions()->exists() || $competency->materials()->exists()) {
             return redirect()
                 ->route('courses.competencies.index', $course)
-                ->with('error', 'Kompetensi tidak dapat dihapus karena sudah memiliki riwayat jawaban mahasiswa.');
+                ->with('error', 'Kompetensi tidak dapat dihapus karena sudah digunakan dalam kuis atau materi pembelajaran.');
         }
 
         $competency->delete();

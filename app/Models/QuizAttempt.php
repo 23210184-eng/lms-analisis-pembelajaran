@@ -11,6 +11,7 @@ class QuizAttempt extends Model
     protected $fillable = [
         'quiz_id',
         'student_id',
+        'submission_token',
         'score',
     ];
 

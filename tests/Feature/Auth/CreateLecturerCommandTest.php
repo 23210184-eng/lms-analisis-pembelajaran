@@ -42,6 +42,22 @@ test('lms:create-lecturer generates a random password when the prompt is left em
         ->and($user->hasVerifiedEmail())->toBeFalse();
 });
 
+test('lms:create-lecturer refuses a password shorter than eight characters', function () {
+    Event::fake(Registered::class);
+
+    $this->artisan('lms:create-lecturer', [
+        'name' => 'Dr. Lemah',
+        'email' => 'lemah@lms.test',
+    ])
+        ->expectsQuestion('Password akun dosen (kosongkan untuk membuat otomatis)', '1234')
+        ->expectsOutputToContain('Kata sandi dosen minimal 8 karakter.')
+        ->assertFailed();
+
+    expect(User::where('email', 'lemah@lms.test')->exists())->toBeFalse();
+
+    Event::assertNotDispatched(Registered::class);
+});
+
 test('lms:create-lecturer refuses an email that is already registered', function () {
     $existing = User::factory()->mahasiswa()->create(['email' => 'sudah.ada@lms.test']);
 

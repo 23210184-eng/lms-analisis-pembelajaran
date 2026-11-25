@@ -122,6 +122,12 @@ class CourseController extends Controller
     {
         $this->authorize('manage', $course);
 
+        if ($course->enrollments()->exists()) {
+            return redirect()
+                ->route('courses.index')
+                ->with('error', 'Mata kuliah tidak dapat dihapus karena sudah memiliki mahasiswa terdaftar.');
+        }
+
         if ($course->quizzes()->whereHas('attempts')->exists()) {
             return redirect()
                 ->route('courses.index')

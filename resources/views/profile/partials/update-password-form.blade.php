@@ -5,7 +5,7 @@
         </h2>
 
         <p class="mt-1 text-sm text-gray-600 dark:text-gray-400">
-            Gunakan kata sandi yang kuat untuk menjaga keamanan akunmu.
+            Gunakan kata sandi minimal 8 karakter untuk menjaga keamanan akunmu.
         </p>
     </header>
 

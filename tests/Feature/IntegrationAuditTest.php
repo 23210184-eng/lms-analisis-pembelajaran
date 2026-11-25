@@ -147,10 +147,16 @@ it('shows validation feedback and keeps selections when a quiz submission is inc
 
     enrollIntegrationAuditStudent($student, $course);
 
+    $this->actingAs($student)
+        ->get(route('mahasiswa.quizzes.take', $quiz))
+        ->assertOk();
+
     $response = $this->actingAs($student)
         ->from(route('mahasiswa.quizzes.take', $quiz))
         ->followingRedirects()
-        ->post(route('mahasiswa.quizzes.submit', $quiz), [])
+        ->post(route('mahasiswa.quizzes.submit', $quiz), [
+            'submission_token' => quizSubmissionToken($quiz),
+        ])
         ->assertOk()
         ->assertSee('Jawaban belum lengkap atau tidak valid.')
         ->assertSee('Jawaban untuk soal nomor 1 wajib dipilih.')

@@ -48,6 +48,20 @@ class ProfileController extends Controller
 
         $user = $request->user();
 
+        if ($user->courses()->exists()) {
+            return Redirect::back()
+                ->withErrors([
+                    'account' => 'Akun dosen tidak dapat dihapus karena masih memiliki mata kuliah.',
+                ], 'userDeletion');
+        }
+
+        if ($user->quizAttempts()->exists() || $user->enrollments()->exists()) {
+            return Redirect::back()
+                ->withErrors([
+                    'account' => 'Akun mahasiswa tidak dapat dihapus karena masih memiliki riwayat pengerjaan kuis atau data akademik.',
+                ], 'userDeletion');
+        }
+
         Auth::logout();
 
         $user->delete();

@@ -73,8 +73,14 @@ it('rejects an option that belongs to another question and keeps old input', fun
     ];
 
     $this->actingAs($student)
+        ->get(route('mahasiswa.quizzes.take', $quiz))
+        ->assertOk();
+
+    $this->actingAs($student)
         ->from(route('mahasiswa.quizzes.take', $quiz))
-        ->post(route('mahasiswa.quizzes.submit', $quiz), $answers)
+        ->post(route('mahasiswa.quizzes.submit', $quiz), array_merge($answers, [
+            'submission_token' => quizSubmissionToken($quiz),
+        ]))
         ->assertSessionHasErrors('question_'.$firstQuestion->id)
         ->assertSessionHasInput('question_'.$firstQuestion->id, $secondWrong->id)
         ->assertSessionHasInput('question_'.$secondQuestion->id, $secondCorrect->id);
@@ -105,8 +111,14 @@ it('rejects an option from a question outside the quiz and keeps old input', fun
     ];
 
     $this->actingAs($student)
+        ->get(route('mahasiswa.quizzes.take', $quiz))
+        ->assertOk();
+
+    $this->actingAs($student)
         ->from(route('mahasiswa.quizzes.take', $quiz))
-        ->post(route('mahasiswa.quizzes.submit', $quiz), $answers)
+        ->post(route('mahasiswa.quizzes.submit', $quiz), array_merge($answers, [
+            'submission_token' => quizSubmissionToken($quiz),
+        ]))
         ->assertSessionHasErrors('question_'.$firstQuestion->id)
         ->assertSessionHasInput('question_'.$firstQuestion->id, $otherCorrect->id)
         ->assertSessionHasInput('question_'.$secondQuestion->id, $secondCorrect->id);
@@ -130,6 +142,12 @@ it('rolls back the attempt and answers when an error occurs mid-submit', functio
         'question_'.$secondQuestion->id => $secondCorrect->id,
     ];
 
+    $this->actingAs($student)
+        ->get(route('mahasiswa.quizzes.take', $quiz))
+        ->assertOk();
+
+    $submissionToken = quizSubmissionToken($quiz);
+
     Answer::creating(function () {
         throw new RuntimeException('Simulasi kegagalan penyimpanan jawaban.');
     });
@@ -139,7 +157,9 @@ it('rolls back the attempt and answers when an error occurs mid-submit', functio
     $thrown = null;
 
     try {
-        $this->actingAs($student)->post(route('mahasiswa.quizzes.submit', $quiz), $answers);
+        $this->actingAs($student)->post(route('mahasiswa.quizzes.submit', $quiz), array_merge($answers, [
+            'submission_token' => $submissionToken,
+        ]));
     } catch (RuntimeException $exception) {
         $thrown = $exception;
     } finally {

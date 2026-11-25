@@ -30,3 +30,15 @@ test('password is not confirmed with invalid password', function () {
 
     $response->assertSessionHasErrors();
 });
+
+test('password confirmation attempts are rate limited', function () {
+    $user = User::factory()->create();
+
+    $this->actingAs($user);
+
+    for ($attempt = 0; $attempt < 6; $attempt++) {
+        $this->post('/confirm-password', ['password' => 'wrong-password'])->assertRedirect();
+    }
+
+    $this->post('/confirm-password', ['password' => 'wrong-password'])->assertTooManyRequests();
+});

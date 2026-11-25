@@ -126,6 +126,8 @@ it('lets a student enroll, take a quiz, and see the analysis', function () {
         ->get(route('mahasiswa.quizzes.take', $quiz))
         ->assertOk();
 
+    $submissionToken = quizSubmissionToken($quiz);
+
     $answers = [];
 
     foreach ($quiz->questions as $question) {
@@ -133,7 +135,9 @@ it('lets a student enroll, take a quiz, and see the analysis', function () {
     }
 
     $this->actingAs($student)
-        ->post(route('mahasiswa.quizzes.submit', $quiz), $answers)
+        ->post(route('mahasiswa.quizzes.submit', $quiz), array_merge($answers, [
+            'submission_token' => $submissionToken,
+        ]))
         ->assertRedirect();
 
     $attempt = QuizAttempt::where('student_id', $student->id)

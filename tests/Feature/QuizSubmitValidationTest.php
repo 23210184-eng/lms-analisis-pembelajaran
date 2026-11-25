@@ -28,7 +28,13 @@ function validQuizAnswers(Quiz $quiz): array
 
 it('accepts a valid submission and grades the quiz', function () {
     $this->actingAs($this->student)
-        ->post(route('mahasiswa.quizzes.submit', $this->quiz), validQuizAnswers($this->quiz))
+        ->get(route('mahasiswa.quizzes.take', $this->quiz))
+        ->assertOk();
+
+    $this->actingAs($this->student)
+        ->post(route('mahasiswa.quizzes.submit', $this->quiz), array_merge(validQuizAnswers($this->quiz), [
+            'submission_token' => quizSubmissionToken($this->quiz),
+        ]))
         ->assertRedirect();
 
     $attempt = QuizAttempt::where('student_id', $this->student->id)
@@ -54,7 +60,13 @@ it('rejects an option that belongs to another question', function () {
         ->count();
 
     $this->actingAs($this->student)
-        ->post(route('mahasiswa.quizzes.submit', $this->quiz), $answers)
+        ->get(route('mahasiswa.quizzes.take', $this->quiz))
+        ->assertOk();
+
+    $this->actingAs($this->student)
+        ->post(route('mahasiswa.quizzes.submit', $this->quiz), array_merge($answers, [
+            'submission_token' => quizSubmissionToken($this->quiz),
+        ]))
         ->assertSessionHasErrors('question_'.$first->id);
 
     expect(QuizAttempt::where('student_id', $this->student->id)
@@ -73,7 +85,13 @@ it('rejects an option that does not exist', function () {
         ->count();
 
     $this->actingAs($this->student)
-        ->post(route('mahasiswa.quizzes.submit', $this->quiz), $answers)
+        ->get(route('mahasiswa.quizzes.take', $this->quiz))
+        ->assertOk();
+
+    $this->actingAs($this->student)
+        ->post(route('mahasiswa.quizzes.submit', $this->quiz), array_merge($answers, [
+            'submission_token' => quizSubmissionToken($this->quiz),
+        ]))
         ->assertSessionHasErrors('question_'.$question->id);
 
     expect(QuizAttempt::where('student_id', $this->student->id)
@@ -97,7 +115,13 @@ it('rejects an option taken from a question of another quiz', function () {
         ->count();
 
     $this->actingAs($this->student)
-        ->post(route('mahasiswa.quizzes.submit', $this->quiz), $answers)
+        ->get(route('mahasiswa.quizzes.take', $this->quiz))
+        ->assertOk();
+
+    $this->actingAs($this->student)
+        ->post(route('mahasiswa.quizzes.submit', $this->quiz), array_merge($answers, [
+            'submission_token' => quizSubmissionToken($this->quiz),
+        ]))
         ->assertSessionHasErrors('question_'.$question->id);
 
     expect(QuizAttempt::where('student_id', $this->student->id)

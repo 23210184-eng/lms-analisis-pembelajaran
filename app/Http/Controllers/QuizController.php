@@ -6,15 +6,20 @@ use App\Models\Course;
 use App\Models\Quiz;
 use App\Models\QuizAttempt;
 use App\Services\LearningAnalysisService;
+use Closure;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class QuizController extends Controller
 {
+    public const SUBMISSION_TOKEN_SESSION_PREFIX = 'quiz.submission_tokens.';
+
     public function index(Course $course): View
     {
         $this->authorize('view', $course);
@@ -100,7 +105,7 @@ class QuizController extends Controller
             ->with('success', 'Kuis berhasil dihapus.');
     }
 
-    public function take(Quiz $quiz): View
+    public function take(Request $request, Quiz $quiz): View
     {
         $this->authorize('take', $quiz);
 
@@ -109,9 +114,12 @@ class QuizController extends Controller
             'questions.competency',
         ]);
 
+        $submissionToken = Str::random(64);
+        $request->session()->put(self::SUBMISSION_TOKEN_SESSION_PREFIX.$quiz->id, $submissionToken);
+
         return view(
             'mahasiswa.quizzes.take',
-            compact('quiz')
+            compact('quiz', 'submissionToken')
         );
     }
 
@@ -137,8 +145,26 @@ class QuizController extends Controller
                 ->with('error', 'Kuis ini belum siap dikerjakan karena ada soal yang belum memiliki pilihan jawaban.');
         }
 
-        $rules = [];
-        $messages = [];
+        $sessionToken = $request->session()->get(self::SUBMISSION_TOKEN_SESSION_PREFIX.$quiz->id);
+
+        $rules = [
+            'submission_token' => [
+                'bail',
+                'required',
+                'string',
+                'size:64',
+                function (string $attribute, mixed $value, Closure $fail) use ($sessionToken): void {
+                    if (! is_string($sessionToken) || ! hash_equals($sessionToken, $value)) {
+                        $fail('Token pengiriman kuis tidak valid. Buka kembali halaman kuis lalu kirim jawaban dari halaman tersebut.');
+                    }
+                },
+            ],
+        ];
+        $messages = [
+            'submission_token.required' => 'Token pengiriman kuis wajib ada. Buka kembali halaman kuis lalu kirim jawaban dari halaman tersebut.',
+            'submission_token.string' => 'Token pengiriman kuis tidak valid. Buka kembali halaman kuis lalu kirim jawaban dari halaman tersebut.',
+            'submission_token.size' => 'Token pengiriman kuis tidak valid. Buka kembali halaman kuis lalu kirim jawaban dari halaman tersebut.',
+        ];
 
         foreach ($quiz->questions as $index => $question) {
             $field = 'question_'.$question->id;
@@ -154,52 +180,88 @@ class QuizController extends Controller
 
         $request->validate($rules, $messages);
 
-        $attempt = DB::transaction(function () use ($quiz, $request) {
-            $attempt = QuizAttempt::create([
-                'quiz_id' => $quiz->id,
-                'student_id' => Auth::id(),
-            ]);
+        $submissionToken = (string) $request->input('submission_token');
+        $existingAttempt = QuizAttempt::where('submission_token', $submissionToken)->first();
 
-            $correctCount = 0;
+        if ($existingAttempt !== null) {
+            abort_unless(
+                $existingAttempt->student_id === Auth::id() && $existingAttempt->quiz_id === $quiz->id,
+                403
+            );
 
-            foreach ($quiz->questions as $question) {
-                $selectedOptionId = $request->input(
-                    'question_'.$question->id
-                );
+            return redirect()
+                ->route('mahasiswa.quizzes.result', $existingAttempt);
+        }
 
-                $option = $question->options
-                    ->firstWhere('id', $selectedOptionId);
-
-                abort_if($option === null, 404);
-
-                $isCorrect = $option->is_correct;
-
-                $attempt->answers()->create([
-                    'question_id' => $question->id,
-                    'option_id' => $option->id,
-                    'is_correct' => $isCorrect,
+        try {
+            $attempt = DB::transaction(function () use ($quiz, $request, $submissionToken) {
+                $attempt = QuizAttempt::create([
+                    'quiz_id' => $quiz->id,
+                    'student_id' => Auth::id(),
+                    'submission_token' => $submissionToken,
                 ]);
 
-                if ($isCorrect) {
-                    $correctCount++;
+                $correctCount = 0;
+
+                foreach ($quiz->questions as $question) {
+                    $selectedOptionId = $request->input(
+                        'question_'.$question->id
+                    );
+
+                    $option = $question->options
+                        ->firstWhere('id', $selectedOptionId);
+
+                    abort_if($option === null, 404);
+
+                    $isCorrect = $option->is_correct;
+
+                    $attempt->answers()->create([
+                        'question_id' => $question->id,
+                        'option_id' => $option->id,
+                        'is_correct' => $isCorrect,
+                    ]);
+
+                    if ($isCorrect) {
+                        $correctCount++;
+                    }
                 }
+
+                $totalQuestions = $quiz->questions->count();
+
+                $score = $totalQuestions > 0
+                    ? round(($correctCount / $totalQuestions) * 100)
+                    : 0;
+
+                $attempt->update([
+                    'score' => $score,
+                ]);
+
+                return $attempt;
+            });
+        } catch (QueryException $exception) {
+            if (! $this->isDuplicateSubmissionTokenException($exception)) {
+                throw $exception;
             }
 
-            $totalQuestions = $quiz->questions->count();
+            $existingAttempt = QuizAttempt::where('submission_token', $submissionToken)->firstOrFail();
 
-            $score = $totalQuestions > 0
-                ? round(($correctCount / $totalQuestions) * 100)
-                : 0;
+            abort_unless(
+                $existingAttempt->student_id === Auth::id() && $existingAttempt->quiz_id === $quiz->id,
+                403
+            );
 
-            $attempt->update([
-                'score' => $score,
-            ]);
-
-            return $attempt;
-        });
+            return redirect()
+                ->route('mahasiswa.quizzes.result', $existingAttempt);
+        }
 
         return redirect()
             ->route('mahasiswa.quizzes.result', $attempt);
+    }
+
+    private function isDuplicateSubmissionTokenException(QueryException $exception): bool
+    {
+        return str_contains($exception->getMessage(), 'quiz_attempts_submission_token_unique')
+            || str_contains($exception->getMessage(), 'quiz_attempts.submission_token');
     }
 
     public function history(Request $request): View

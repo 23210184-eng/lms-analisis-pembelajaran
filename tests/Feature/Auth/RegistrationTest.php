@@ -27,11 +27,25 @@ test('users can register as dosen', function () {
     $this->post('/register', [
         'name' => 'Test Dosen',
         'email' => 'dosen@example.com',
-        'password' => '1234',
-        'password_confirmation' => '1234',
+        'password' => 'katasandi-dosen',
+        'password_confirmation' => 'katasandi-dosen',
         'lecturer_invite_code' => 'kode-undangan-uji',
     ]);
 
     $this->assertAuthenticated();
     expect(User::where('email', 'dosen@example.com')->value('role'))->toBe('dosen');
+});
+
+test('registration rejects a password shorter than eight characters', function () {
+    $this->post('/register', [
+        'name' => 'Pengguna Lemah',
+        'email' => 'lemah@example.com',
+        'password' => '1234',
+        'password_confirmation' => '1234',
+    ])->assertSessionHasErrors([
+        'password' => 'Kata sandi minimal 8 karakter.',
+    ]);
+
+    $this->assertGuest();
+    expect(User::where('email', 'lemah@example.com')->exists())->toBeFalse();
 });
