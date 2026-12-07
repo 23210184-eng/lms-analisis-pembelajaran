@@ -20,7 +20,7 @@
                 </p>
                 @if ($lastAttempt)
                     <p class="text-sm text-indigo-600 mt-2">
-                        Nilai percobaan terakhirmu: <b>{{ $lastAttempt->score }}</b>
+                        Nilai percobaan terakhirmu: <b>@score($lastAttempt->score)</b>
                     </p>
                 @endif
             </div>

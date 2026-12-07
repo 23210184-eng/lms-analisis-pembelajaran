@@ -189,14 +189,14 @@
                                     <div class="rounded-lg bg-gray-50 p-3">
                                         <p class="text-xs text-gray-500">Rata-rata nilai</p>
                                         <p class="text-xl font-bold text-gray-800 mt-1">
-                                            {{ $practice['average'] ?? 'Belum ada' }}
+                                            @score($practice['average'])
                                         </p>
                                     </div>
 
                                     <div class="rounded-lg bg-gray-50 p-3">
                                         <p class="text-xs text-gray-500">Target nilai</p>
                                         <p class="text-xl font-bold text-indigo-600 mt-1">
-                                            {{ $practice['target_score'] }}
+                                            @score($practice['target_score'])
                                         </p>
                                     </div>
                                 </div>
@@ -358,6 +358,10 @@
                                         <span class="px-2 py-1 rounded-full text-xs bg-green-100 text-green-700">
                                             Selesai
                                         </span>
+                                    @elseif ($record->status === 'obsolete')
+                                        <span class="px-2 py-1 rounded-full text-xs bg-gray-100 text-gray-600">
+                                            Tidak berlaku lagi
+                                        </span>
                                     @else
                                         <span class="px-2 py-1 rounded-full text-xs bg-yellow-100 text-yellow-700">
                                             Belum Dikerjakan
@@ -381,10 +385,10 @@
                                 @endif
 
                                 <p class="text-xs text-gray-400 mt-2">
-                                    Dibuat {{ $record->created_at->format('d M Y, H:i') }}
+                                    Dibuat {{ $record->created_at->translatedFormat('d M Y, H:i') }}
 
                                     @if ($record->completed_at)
-                                        · Diselesaikan {{ $record->completed_at->format('d M Y, H:i') }}
+                                        · Diselesaikan {{ $record->completed_at->translatedFormat('d M Y, H:i') }}
                                     @endif
                                 </p>
 
@@ -411,7 +415,7 @@
                                             Tandai Selesai
                                         </button>
                                     </form>
-                                @else
+                                @elseif ($record->status === 'completed')
                                     <form method="POST"
                                         action="{{ route('recommendations.history.reopen', $record) }}">
                                         @csrf

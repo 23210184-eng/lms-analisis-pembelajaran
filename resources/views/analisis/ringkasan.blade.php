@@ -106,7 +106,7 @@
             <div class="bg-white rounded-xl border border-gray-200 p-5">
                 <p class="text-sm text-gray-500">Rata-rata Nilai</p>
                 <p class="text-3xl font-bold text-indigo-600 mt-2">
-                    {{ $average !== null ? number_format($average, 1) : '—' }}
+                    @score($average)
                 </p>
                 <p class="text-xs text-gray-400 mt-1">Dari seluruh pengerjaan kuis</p>
             </div>
@@ -312,7 +312,7 @@
                                 {{ $highest['title'] }}
                             </p>
                             <p class="mt-1 text-2xl font-bold text-green-600">
-                                {{ $highest['avg'] }}
+                                @score($highest['avg'])
                             </p>
                             <p class="text-xs text-gray-500 mt-1">
                                 {{ $highest['attempts'] }} kali pengerjaan
@@ -329,7 +329,7 @@
                                 {{ $lowest['title'] }}
                             </p>
                             <p class="mt-1 text-2xl font-bold text-orange-600">
-                                {{ $lowest['avg'] }}
+                                @score($lowest['avg'])
                             </p>
                             <p class="text-xs text-gray-500 mt-1">
                                 {{ $lowest['attempts'] }} kali pengerjaan

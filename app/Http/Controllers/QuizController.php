@@ -36,7 +36,7 @@ class QuizController extends Controller
 
         $lastAttempt = QuizAttempt::where('user_id', Auth::id())
             ->where('topic_id', $topic->id)
-            ->orderByDesc('created_at')->orderByDesc('id')
+            ->orderByDesc('created_at')
             ->orderByDesc('id')
             ->first();
 

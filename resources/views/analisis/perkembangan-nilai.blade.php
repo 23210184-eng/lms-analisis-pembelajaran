@@ -18,21 +18,21 @@
             <div class="bg-white rounded-xl border border-gray-200 p-5">
                 <p class="text-sm text-gray-500">Rata-rata Nilai</p>
                 <p class="text-3xl font-bold text-indigo-600 mt-2">
-                    {{ $averageScore }}
+                    @score($averageScore)
                 </p>
             </div>
 
             <div class="bg-white rounded-xl border border-gray-200 p-5">
                 <p class="text-sm text-gray-500">Nilai Tertinggi</p>
                 <p class="text-3xl font-bold text-green-600 mt-2">
-                    {{ $highestScore }}
+                    @score($highestScore)
                 </p>
             </div>
 
             <div class="bg-white rounded-xl border border-gray-200 p-5">
                 <p class="text-sm text-gray-500">Nilai Terendah</p>
                 <p class="text-3xl font-bold text-orange-600 mt-2">
-                    {{ $lowestScore }}
+                    @score($lowestScore)
                 </p>
             </div>
 
@@ -104,14 +104,14 @@
                         @foreach ($chartItems as $item)
                             <circle cx="{{ $item['x'] }}" cy="{{ $item['score_y'] }}" r="5" fill="#4f46e5">
                                 <title>
-                                    {{ $item['topic'] }} - Nilai saya: {{ $item['score'] }}
+                                    {{ $item['topic'] }} - Nilai saya: @score($item['score'])
                                 </title>
                             </circle>
 
                             @if ($item['class_y'] !== null)
                                 <circle cx="{{ $item['x'] }}" cy="{{ $item['class_y'] }}" r="4" fill="#f97316">
                                     <title>
-                                        {{ $item['topic'] }} - Rata-rata kelas: {{ $item['class_average'] }}
+                                        {{ $item['topic'] }} - Rata-rata kelas: @score($item['class_average'])
                                     </title>
                                 </circle>
                             @endif
@@ -174,9 +174,9 @@
                                     <td class="px-5 py-4">{{ $item['course'] }}</td>
                                     <td class="px-5 py-4 font-medium text-gray-900">{{ $item['topic'] }}</td>
                                     <td class="px-5 py-4">{{ $item['attempts'] }} kali</td>
-                                    <td class="px-5 py-4">{{ $item['average'] }}</td>
-                                    <td class="px-5 py-4 text-green-600 font-semibold">{{ $item['best'] }}</td>
-                                    <td class="px-5 py-4">{{ $item['latest'] }}</td>
+                                    <td class="px-5 py-4">@score($item['average'])</td>
+                                    <td class="px-5 py-4 text-green-600 font-semibold">@score($item['best'])</td>
+                                    <td class="px-5 py-4">@score($item['latest'])</td>
                                 </tr>
                             @endforeach
                         </tbody>

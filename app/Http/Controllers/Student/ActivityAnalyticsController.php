@@ -40,7 +40,7 @@ class ActivityAnalyticsController extends Controller
 
             return [
                 'label' => $date->translatedFormat('D'),
-                'date' => $date->format('d M'),
+                'date' => $date->translatedFormat('d M'),
                 'minutes' => (int) round($seconds / 60),
             ];
         });

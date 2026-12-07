@@ -10,7 +10,7 @@ class RecommendationHistoryService
 {
     public function sync(User $user, array $recommendations): void
     {
-        $declineDrop = (int) config('lms.quiz.decline_drop', 10);
+        $declineDrop = (int) config('lms.decline_drop', 10);
 
         // Sinkronkan rekomendasi aktif.
         foreach ($recommendations['items'] as $item) {
@@ -43,6 +43,26 @@ class RecommendationHistoryService
 
             $history->save();
         }
+
+        // Tandai riwayat pending yang topiknya tidak lagi direkomendasikan.
+        $activeTopicIds = collect($recommendations['items'] ?? [])
+            ->pluck('topic_id')
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+
+        $obsoleteQuery = RecommendationHistory::where('user_id', $user->id)
+            ->where('status', 'pending');
+
+        if (! empty($activeTopicIds)) {
+            $obsoleteQuery->where(function ($query) use ($activeTopicIds) {
+                $query->whereNull('topic_id')
+                    ->orWhereNotIn('topic_id', $activeTopicIds);
+            });
+        }
+
+        $obsoleteQuery->update(['status' => 'obsolete']);
 
         // Periksa seluruh riwayat pending.
         $pendingHistories = RecommendationHistory::where('user_id', $user->id)

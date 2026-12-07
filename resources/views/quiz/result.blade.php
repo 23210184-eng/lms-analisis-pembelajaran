@@ -18,7 +18,7 @@
             {{-- Skor --}}
             <div class="bg-white shadow-sm rounded-lg p-8 text-center">
                 <p class="text-sm text-gray-500">Nilai kamu</p>
-                <p class="text-6xl font-bold {{ $scoreColor }}">{{ $attempt->score }}</p>
+                <p class="text-6xl font-bold {{ $scoreColor }}">@score($attempt->score)</p>
                 @if ($total > 0)
                     <p class="text-gray-600 mt-2">{{ $correct }} dari {{ $total }} soal benar</p>
                 @endif

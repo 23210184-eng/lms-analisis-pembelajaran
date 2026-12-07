@@ -82,10 +82,10 @@ class LearningSummaryService
 
         public function determineStatus(?float $average, int $progress): array
     {
-        $strong = config('lms.strong_score');
-        $weak = config('lms.weak_score');
-        $minProgress = config('lms.min_progress');
-        $riskProgress = config('lms.risk_progress');
+        $strong = config('lms.strong_score', 75);
+        $weak = config('lms.weak_score', 60);
+        $minProgress = config('lms.min_progress', 60);
+        $riskProgress = config('lms.risk_progress', 30);
 
         if ($average === null) {
             return ['Belum Ada Data', ['Belum ada kuis yang dikerjakan.']];

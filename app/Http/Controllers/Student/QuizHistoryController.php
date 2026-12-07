@@ -99,7 +99,7 @@ class QuizHistoryController extends Controller
 
             return [
                 'number' => $index + 1,
-                'date' => Carbon::parse($attempt->created_at)->format('d M Y'),
+                'date' => Carbon::parse($attempt->created_at)->translatedFormat('d M Y'),
                 'score' => (float) $attempt->score,
                 'class_average' => $classAverage
                     ? round((float) $classAverage->class_average, 1)
@@ -173,7 +173,10 @@ class QuizHistoryController extends Controller
 
         // Riwayat terbaru ditampilkan terlebih dahulu.
         $history = $attempts
-            ->sortByDesc('created_at')
+            ->sortBy([
+                ['created_at', 'desc'],
+                ['id', 'desc'],
+            ])
             ->values();
 
         return compact(

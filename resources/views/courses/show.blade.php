@@ -128,8 +128,8 @@
                                     {{ $topic->questions_count }} soal · Nilai terakhir:
                                     @if ($last !== null)
                                         <span
-                                            class="font-semibold {{ $last >= config('lms.strong_score') ? 'text-green-600' : ($last >= config('lms.weak_score') ? 'text-yellow-600' : 'text-red-600') }}">
-                                            {{ $last }}
+                                            class="font-semibold {{ $last >= config('lms.strong_score', 75) ? 'text-green-600' : ($last >= config('lms.weak_score', 60) ? 'text-yellow-600' : 'text-red-600') }}">
+                                            @score($last)
                                         </span>
                                     @else
                                         <span class="text-gray-400">belum ada</span>

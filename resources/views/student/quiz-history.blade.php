@@ -1,7 +1,3 @@
-@php
-    $fmt = fn($value) => rtrim(rtrim(number_format((float) $value, 1, '.', ''), '0'), '.');
-@endphp
-
 <x-app-layout>
     <div class="w-full px-4 sm:px-6 lg:px-8 py-8 space-y-6">
 
@@ -78,7 +74,7 @@
                                             Nilai
                                         </p>
                                         <p class="mt-1 text-2xl font-bold text-indigo-600">
-                                            {{ $fmt($item->score) }}
+                                            @score($item->score)
                                         </p>
                                     </div>
 

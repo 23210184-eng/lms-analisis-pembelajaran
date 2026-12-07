@@ -116,11 +116,8 @@ class DemoSeeder extends Seeder
         );
 
         // Seeder lanjutan.
-        $this->call([
-            QuestionSeeder::class,
-            ActivitySeeder::class,
-        ]);
-
+        $this->call(QuestionSeeder::class);
+        $this->call(ActivitySeeder::class);
         $this->call(LecturerSeeder::class);
         $this->call(ClassActivitySeeder::class);
         $this->call(ItemAnalysisSeeder::class);
