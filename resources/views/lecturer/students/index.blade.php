@@ -73,7 +73,7 @@
                                             <p class="font-medium text-gray-800">{{ $s['name'] }}</p>
                                             <p class="text-xs text-gray-400">{{ $s['email'] }}</p>
                                         </td>
-                                        <td class="py-3 pr-4 text-right">{{ $s['average'] ?? '-' }}</td>
+                                        <td class="py-3 pr-4 text-right">@score($s['average'] ?? null)</td>
                                         <td class="py-3 pr-4 text-right">{{ $s['progress'] }}%</td>
                                         <td class="py-3 pr-4">
                                             <span

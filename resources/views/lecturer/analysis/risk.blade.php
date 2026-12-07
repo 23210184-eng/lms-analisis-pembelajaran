@@ -50,7 +50,7 @@
                                         <td class="py-3 pr-4">
                                             <p class="font-medium text-gray-800">{{ $r['name'] }}</p>
                                             <p class="text-xs text-gray-400">
-                                                nilai {{ $r['average'] ?? '-' }} · progres {{ $r['progress'] }}%
+                                                nilai @score($r['average'] ?? null) · progres {{ $r['progress'] }}%
                                             </p>
                                         </td>
                                         <td class="py-3 pr-4">
@@ -75,7 +75,9 @@
                         </table>
                     </div>
                     <p class="mt-4 text-xs text-gray-400">
-                        Faktor risiko: rata-rata nilai &lt; 60, progres &lt; 30%, atau tidak login ≥ 7 hari.
+                        Faktor risiko: rata-rata nilai &lt; {{ config('lms.weak_score', 60) }}, progres
+                        &lt; {{ config('lms.risk_progress', 30) }}%, atau tidak login
+                        ≥ {{ config('lms.inactive_days', 7) }} hari.
                         Dua faktor atau lebih = Tinggi, satu faktor = Sedang. Pengingat muncul di Beranda mahasiswa.
                     </p>
                 @endif

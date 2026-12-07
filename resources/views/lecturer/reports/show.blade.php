@@ -19,7 +19,7 @@
                 <div>
                     <h3 class="text-lg font-semibold text-gray-800">Laporan Hasil Pembelajaran</h3>
                     <p class="text-sm text-gray-500 mt-1">
-                        Dibuat {{ now()->format('d M Y, H:i') }}
+                        Dibuat {{ now()->translatedFormat('d M Y, H:i') }}
                     </p>
                 </div>
 
@@ -46,7 +46,7 @@
                 <div class="bg-white shadow-sm rounded-lg p-5">
                     <p class="text-sm text-gray-500">Rata-rata Kelas</p>
                     <p class="text-3xl font-bold text-indigo-600">
-                        {{ $summary['mean'] !== null ? $summary['mean'] : '-' }}
+                        @score($summary['mean'])
                     </p>
                 </div>
 
@@ -107,7 +107,7 @@
                                     <td class="py-3 pr-4 font-medium text-gray-800">{{ $student['name'] }}</td>
                                     <td class="py-3 pr-4 text-gray-500">{{ $student['email'] }}</td>
                                     <td class="py-3 pr-4">
-                                        {{ $student['average'] !== null ? $student['average'] : '-' }}
+                                        @score($student['average'])
                                     </td>
                                     <td class="py-3 pr-4">{{ $student['progress'] }}%</td>
                                     <td class="py-3">
@@ -140,7 +140,7 @@
                 <h3 class="font-semibold text-gray-800 mb-1">Analisis Penguasaan Topik</h3>
                 <p class="text-sm text-gray-500 mb-4">
                     Nilai minimal lulus: {{ $topics['pass_score'] }}.
-                    Rata-rata dihitung dari seluruh percobaan kuis per mahasiswa.
+                    Rata-rata dihitung dari rata-rata nilai tiap mahasiswa pada topik tersebut.
                 </p>
 
                 <div class="overflow-x-auto">
@@ -159,7 +159,7 @@
                             @forelse ($topics['topics'] as $topic)
                                 <tr>
                                     <td class="py-3 pr-4 font-medium">{{ $topic['title'] }}</td>
-                                    <td class="py-3 pr-4">{{ $topic['average'] ?? '-' }}</td>
+                                    <td class="py-3 pr-4">@score($topic['average'] ?? null)</td>
                                     <td class="py-3 pr-4">{{ $topic['attempted'] }}</td>
                                     <td class="py-3 pr-4">{{ $topic['not_attempted'] }}</td>
                                     <td class="py-3 pr-4">{{ $topic['pass'] }}</td>

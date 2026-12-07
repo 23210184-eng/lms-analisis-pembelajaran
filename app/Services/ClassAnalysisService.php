@@ -75,19 +75,26 @@ class ClassAnalysisService
         // Topik tersulit: rata-rata nilai kelas paling rendah
         $hardest = null;
         if ($attempts->isNotEmpty()) {
-            $byTopic = $attempts->groupBy('topic_id')->map(fn ($group) => $group->avg('score'));
+            $byTopic = $attempts->groupBy('topic_id')->map(
+                fn ($group) => $group
+                    ->groupBy('user_id')
+                    ->map(fn ($userAttempts) => $userAttempts->avg('score'))
+                    ->avg()
+            );
             $topicId = $byTopic->sort()->keys()->first();
 
             $hardest = [
                 'title' => $course->topics->firstWhere('id', $topicId)->title,
-                'avg'   => (int) round($byTopic[$topicId]),
+                'avg'   => round($byTopic[$topicId], 1),
             ];
         }
+
+        $scored = $rows->whereNotNull('average');
 
         return [
             'course'           => $course,
             'student_count'    => $rows->count(),
-            'class_average'    => $attempts->isNotEmpty() ? round($attempts->avg('score'), 1) : null,
+            'class_average'    => $scored->isNotEmpty() ? round($scored->avg('average'), 1) : null,
             'score_sum'        => (int) $attempts->sum('score'),
             'attempt_count'    => $attempts->count(),
             'average_progress' => $rows->isNotEmpty() ? (int) round($rows->avg('progress')) : 0,

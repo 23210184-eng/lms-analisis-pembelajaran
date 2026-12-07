@@ -24,7 +24,7 @@
                                     <p class="text-xs text-gray-500">Mahasiswa</p>
                                 </div>
                                 <div class="bg-gray-50 rounded-lg p-3">
-                                    <p class="text-xl font-bold text-indigo-600">{{ $class['class_average'] ?? '-' }}
+                                    <p class="text-xl font-bold text-indigo-600">@score($class['class_average'] ?? null)
                                     </p>
                                     <p class="text-xs text-gray-500">Rata-rata</p>
                                 </div>

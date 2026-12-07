@@ -1,4 +1,3 @@
-
 <?php
 
 namespace App\Exports;
@@ -26,7 +25,7 @@ class CourseReportExport implements FromArray, ShouldAutoSize, WithTitle
             ['Mata Kuliah', $this->course->name],
             ['Kode Mata Kuliah', $this->course->code],
             ['Dosen', $this->course->lecturer?->name ?? '-'],
-            ['Tanggal Laporan', now()->format('d-m-Y H:i')],
+            ['Tanggal Laporan', now()->translatedFormat('d-m-Y H:i')],
             [],
             ['RINGKASAN KELAS'],
             ['Jumlah Mahasiswa', $this->summary['student_count']],

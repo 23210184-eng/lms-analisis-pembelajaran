@@ -37,7 +37,7 @@
                     <p class="text-xs text-gray-400 mb-4">
                         Setiap titik adalah satu mahasiswa. Dikelompokkan dengan K-Means berdasarkan rata-rata nilai,
                         progres,
-                        hari aktif, dan waktu belajar (30 hari terakhir).
+                        hari aktif, dan waktu belajar ({{ config('lms.activity.window_days', 30) }} hari terakhir).
                     </p>
                     <div class="relative h-80"><canvas id="clusterChart"></canvas></div>
                 </div>
@@ -54,7 +54,7 @@
 
                             <div class="grid grid-cols-4 gap-2 mt-4 text-center">
                                 <div class="bg-gray-50 rounded-lg p-2">
-                                    <p class="font-bold text-gray-800">{{ $cluster['avg_average'] }}</p>
+                                    <p class="font-bold text-gray-800">@score($cluster['avg_average'])</p>
                                     <p class="text-[11px] text-gray-500">Nilai</p>
                                 </div>
                                 <div class="bg-gray-50 rounded-lg p-2">
@@ -76,7 +76,7 @@
                                     <li class="flex justify-between py-1.5">
                                         <span class="text-gray-800">{{ $m['name'] }}</span>
                                         <span class="text-gray-500">
-                                            nilai {{ $m['average'] }} · {{ $m['active_days'] }} hari aktif
+                                            nilai @score($m['average']) · {{ $m['active_days'] }} hari aktif
                                         </span>
                                     </li>
                                 @endforeach
@@ -130,7 +130,7 @@
                             beginAtZero: true,
                             title: {
                                 display: true,
-                                text: 'Hari aktif (30 hari terakhir)'
+                                text: 'Hari aktif ({{ config('lms.activity.window_days', 30) }} hari terakhir)'
                             }
                         }
                     },
@@ -138,7 +138,7 @@
                         tooltip: {
                             callbacks: {
                                 label: function(ctx) {
-                                    return ctx.raw.name + ' (nilai ' + ctx.raw.x + ', ' + ctx.raw.y +
+                                    return ctx.raw.name + ' (nilai ' + Number(ctx.raw.x).toLocaleString('id-ID') + ', ' + ctx.raw.y +
                                     ' hari aktif)';
                                 }
                             }

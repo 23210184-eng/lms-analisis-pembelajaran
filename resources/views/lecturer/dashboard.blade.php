@@ -5,6 +5,10 @@
 
     @php
         $pct = fn(int $n, int $total) => $total ? round(($n / $total) * 100) : 0;
+        $levelBadge = [
+            'Tinggi' => 'bg-red-100 text-red-700',
+            'Sedang' => 'bg-yellow-100 text-yellow-700',
+        ];
     @endphp
 
     <div class="py-8">
@@ -31,7 +35,7 @@
                 </div>
                 <div class="bg-white shadow-sm rounded-lg p-5">
                     <p class="text-sm text-gray-500">Rata-rata Nilai</p>
-                    <p class="text-3xl font-bold text-indigo-600">{{ $summary['average'] ?? '-' }}</p>
+                    <p class="text-3xl font-bold text-indigo-600">@score($summary['average'] ?? null)</p>
                 </div>
                 <div class="bg-white shadow-sm rounded-lg p-5">
                     <p class="text-sm text-gray-500">Mahasiswa Berisiko</p>
@@ -64,7 +68,7 @@
                                 <div class="grid grid-cols-2 gap-4 mt-4">
                                     <div>
                                         <p class="text-xs text-gray-500">Rata-rata nilai</p>
-                                        <p class="text-2xl font-bold text-gray-800">{{ $class['class_average'] ?? '-' }}
+                                        <p class="text-2xl font-bold text-gray-800">@score($class['class_average'] ?? null)
                                         </p>
                                     </div>
                                     <div>
@@ -105,7 +109,7 @@
                                         <span
                                             class="font-semibold text-gray-800">{{ $class['hardest_topic']['title'] }}</span>
                                         <span class="text-red-600">(rata-rata
-                                            {{ $class['hardest_topic']['avg'] }})</span>
+                                            @score($class['hardest_topic']['avg']))</span>
                                     </p>
                                 @endif
                             </div>
@@ -134,6 +138,7 @@
                                     <th class="py-2 pr-4">Kelas</th>
                                     <th class="py-2 pr-4 text-right">Rata-rata</th>
                                     <th class="py-2 pr-4 text-right">Progres</th>
+                                    <th class="py-2 pr-4">Level</th>
                                     <th class="py-2 pr-4">Terakhir aktif</th>
                                     <th class="py-2">Penyebab</th>
                                 </tr>
@@ -141,8 +146,8 @@
                             <tbody class="text-gray-700">
                                 @foreach ($warnings as $w)
                                     @php
-                                        $inactive = $w['days_inactive'];
-                                        $longInactive = $inactive === null || $inactive >= 7;
+                                        $inactive = $w['last_login_days'];
+                                        $longInactive = $inactive === null || $inactive >= config('lms.inactive_days', 7);
                                     @endphp
                                     <tr class="border-b last:border-0 align-top">
                                         <td class="py-3 pr-4">
@@ -150,9 +155,15 @@
                                             <p class="text-xs text-gray-400">{{ $w['email'] }}</p>
                                         </td>
                                         <td class="py-3 pr-4">{{ $w['course_code'] }}</td>
-                                        <td class="py-3 pr-4 text-right font-semibold text-red-600">{{ $w['average'] }}
+                                        <td class="py-3 pr-4 text-right font-semibold text-red-600">@score($w['average'])
                                         </td>
                                         <td class="py-3 pr-4 text-right">{{ $w['progress'] }}%</td>
+                                        <td class="py-3 pr-4">
+                                            <span
+                                                class="px-2 py-1 rounded-full text-xs font-semibold {{ $levelBadge[$w['level']] }}">
+                                                {{ $w['level'] }}
+                                            </span>
+                                        </td>
                                         <td class="py-3 pr-4 {{ $longInactive ? 'text-red-600 font-semibold' : '' }}">
                                             @if ($inactive === null)
                                                 Belum pernah
@@ -163,8 +174,8 @@
                                             @endif
                                         </td>
                                         <td class="py-3 text-xs text-gray-600">
-                                            @foreach ($w['reasons'] as $reason)
-                                                <p>{{ $reason }}</p>
+                                            @foreach ($w['factors'] as $factor)
+                                                <p>{{ $factor }}</p>
                                             @endforeach
                                         </td>
                                     </tr>
@@ -173,9 +184,9 @@
                         </table>
                     </div>
                     <p class="mt-4 text-xs text-gray-400">
-                        Berisiko: rata-rata nilai &lt; 60 atau progres belajar &lt; 30%. Aturannya sama dengan yang
-                        dilihat mahasiswa
-                        di halaman Ringkasan Umum. Tidak aktif ≥ 7 hari ditandai merah.
+                        Berisiko: rata-rata nilai &lt; {{ config('lms.weak_score', 60) }} atau progres belajar
+                        &lt; {{ config('lms.risk_progress', 30) }}%. Aturannya sama dengan tab Analisis Kelas &gt;
+                        Mahasiswa Berisiko. Tidak login ≥ {{ config('lms.inactive_days', 7) }} hari ditandai merah.
                     </p>
                 @endif
             </div>

@@ -12,13 +12,10 @@ use Illuminate\Support\Collection;
 
 class ClassInsightService
 {
-    public const WINDOW_DAYS = 30;
-
-public function __construct(
-    private ClassAnalysisService $classes,
-    private SystemSettingService $settings
-) {
-}
+    public function __construct(
+        private ClassAnalysisService $classes
+    ) {
+    }
 
     /** Data dasar per mahasiswa: nilai, progres, status, dan keaktifan. */
     public function metrics(Course $course): Collection
@@ -62,13 +59,14 @@ $since = now()->subDays($windowDays - 1)->startOfDay();
         {
             $factors = [];
 
-            $weakThreshold = $this->settings->getInt('weak_threshold');
-            $riskProgress = (int) config('lms.progress.risk', 30);
-            $inactiveDays = (int) config('lms.activity.inactive_days', 7);
+            $weakThreshold = (int) config('lms.weak_score', 60);
+            $riskProgress = (int) config('lms.risk_progress', 30);
+            $inactiveDays = (int) config('lms.inactive_days', 7);
 
             if ($s['average'] !== null) {
                 if ($s['average'] < $weakThreshold) {
-                    $factors[] = "Rata-rata nilai ({$s['average']}) di bawah {$weakThreshold}.";
+                    $average = $this->formatNumber($s['average']);
+                    $factors[] = "Rata-rata nilai ({$average}) di bawah {$weakThreshold}.";
                 }
 
                 if ($s['progress'] < $riskProgress) {
@@ -88,7 +86,7 @@ $since = now()->subDays($windowDays - 1)->startOfDay();
     /** 1. Ringkasan Kelas */
     public function summary(Course $course): array
     {
-        $passScore = $this->settings->getInt('weak_threshold');
+        $passScore = (int) config('lms.weak_score', 60);
         $students = $this->metrics($course);
         $scored = $students->whereNotNull('average')->values();
         $avgs = $scored->pluck('average')->sort()->values();
@@ -143,7 +141,7 @@ $since = now()->subDays($windowDays - 1)->startOfDay();
     /** 2. Penguasaan Topik Kelas */
     public function topics(Course $course): array
     {
-        $passScore = $this->settings->getInt('weak_threshold');
+        $passScore = (int) config('lms.weak_score', 60);
         $course->loadMissing('topics');
 
         $studentIds = $course->students()->pluck('users.id');
@@ -237,13 +235,12 @@ public function suggestions(Course $course): array
 }
 
     /** 3. Keaktifan Mahasiswa */
-    /** 3. Keaktifan Mahasiswa */
 public function activity(Course $course): array
 {
     $students = $this->metrics($course);
 
     $windowDays = (int) config('lms.activity.window_days', 30);
-    $inactiveDays = (int) config('lms.activity.inactive_days', 7);
+    $inactiveDays = (int) config('lms.inactive_days', 7);
 
     $ranking = $students
         ->sortBy([['active_days', 'desc'], ['study_minutes', 'desc']])
@@ -310,6 +307,8 @@ public function activity(Course $course): array
 
             $answers = QuizAnswer::whereIn('question_id', $topic->questions->pluck('id'))
                 ->whereHas('attempt', fn ($q) => $q->whereIn('user_id', $studentIds))
+                ->orderBy('quiz_attempt_id')
+                ->orderBy('id')
                 ->get();
 
             // Peringkat percobaan berdasarkan proporsi benar (untuk daya pembeda)
@@ -370,7 +369,8 @@ public function activity(Course $course): array
                 if ($d !== null && $d < 0) {
                     $issues[] = 'Daya pembeda negatif: mahasiswa bernilai rendah justru lebih sering benar. Periksa kunci jawaban.';
                 } elseif ($d !== null && $d < 0.20) {
-                    $issues[] = "Daya pembeda rendah ($d): soal kurang bisa membedakan mahasiswa kuat dan lemah.";
+                    $dLabel = number_format($d, 2, ',', '');
+                    $issues[] = "Daya pembeda rendah ({$dLabel}): soal kurang bisa membedakan mahasiswa kuat dan lemah.";
                 }
 
                 $item['p'] = round($p, 2);
@@ -583,6 +583,15 @@ public function activity(Course $course): array
             ->whereNull('read_at')
             ->pluck('user_id')
             ->all();
+    }
+
+    private function formatNumber($value): string
+    {
+        if ($value === null) {
+            return '-';
+        }
+
+        return rtrim(rtrim(number_format((float) $value, 1, '.', ''), '0'), '.');
     }
 }
 

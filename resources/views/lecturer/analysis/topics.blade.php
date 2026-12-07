@@ -1,5 +1,7 @@
 @php
     $topics = $data['topics'];
+    $weakThreshold = (int) config('lms.weak_score', 60);
+    $masteredThreshold = (int) config('lms.strong_score', 75);
 
     $colors = $topics->map(
         fn($t) => $t['average'] === null
@@ -19,20 +21,6 @@
         <h2 class="font-semibold text-xl text-gray-800">Analisis Kelas · Penguasaan Topik</h2>
     </x-slot>
 
-    @php
-        $topics = $data['topics'];
-        $colors = $topics->map(
-            fn($t) => $t['average'] === null
-                ? '#9ca3af'
-                : ($t['average'] >= 75
-                    ? '#16a34a'
-                    : ($t['average'] >= 60
-                        ? '#ca8a04'
-                        : '#dc2626')),
-        );
-        $hasData = $topics->whereNotNull('average')->isNotEmpty();
-    @endphp
-
     <div class="py-8">
         <div class="max-w-5xl mx-auto sm:px-6 lg:px-8 space-y-6">
 
@@ -49,7 +37,7 @@
                         <p class="text-sm text-red-700 font-semibold">Topik dengan nilai terendah</p>
                         <p class="text-xl font-bold text-gray-800 mt-1">
                             {{ $data['weakest']['title'] }}
-                            <span class="text-red-600">(rata-rata {{ $data['weakest']['average'] }})</span>
+                            <span class="text-red-600">(rata-rata @score($data['weakest']['average']))</span>
                         </p>
                         <p class="text-sm text-gray-600 mt-1">
                             Hanya {{ $data['weakest']['pass_rate'] }}% mahasiswa yang lulus. Pertimbangkan memperkuat
@@ -101,7 +89,7 @@
                 : ($t['average'] >= $weakThreshold
                     ? 'text-yellow-600'
                     : 'text-red-600') }}">
-                                                    {{ $t['average'] }}
+                                                    @score($t['average'])
                                                 </div>
 
                                                 <span class="text-xs text-gray-500">

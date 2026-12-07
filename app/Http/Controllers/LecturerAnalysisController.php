@@ -8,7 +8,6 @@ use App\Models\Reminder;
 use App\Models\User;
 use App\Services\ClassAnalysisService;
 use App\Services\ClassInsightService;
-use App\Services\SystemSettingService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -37,21 +36,15 @@ class LecturerAnalysisController extends Controller
         ]);
     }
 
-    
-public function topics(
-    Course $course,
-    ClassInsightService $insight,
-    SystemSettingService $settings
-) {
-    $this->authorizeCourse($course);
+    public function topics(Course $course, ClassInsightService $insight)
+    {
+        $this->authorizeCourse($course);
 
-    return view('lecturer.analysis.topics', [
-        'course' => $course,
-        'data' => $insight->topics($course),
-        'weakThreshold' => $settings->getInt('weak_threshold'),
-        'masteredThreshold' => $settings->getInt('mastered_threshold'),
-    ]);
-}
+        return view('lecturer.analysis.topics', [
+            'course' => $course,
+            'data'   => $insight->topics($course),
+        ]);
+    }
 
 
     public function suggestions(Course $course, ClassInsightService $insight)

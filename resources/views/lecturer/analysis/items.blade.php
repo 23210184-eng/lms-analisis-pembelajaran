@@ -104,7 +104,7 @@
                                 </span>
                                 <span>
                                     Daya pembeda:
-                                    <b>{{ $item['d'] ?? '-' }}</b>
+                                    <b>{{ $item['d'] === null ? '-' : number_format($item['d'], 2, ',', '') }}</b>
                                     <span
                                         class="px-2 py-0.5 rounded-full text-xs font-semibold {{ $discBadge[$item['discrimination']] }}">
                                         {{ $item['discrimination'] }}

@@ -17,18 +17,18 @@
                 <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
                     <div class="bg-white shadow-sm rounded-lg p-5">
                         <p class="text-sm text-gray-500">Rata-rata Kelas</p>
-                        <p class="text-3xl font-bold text-indigo-600">{{ $data['mean'] }}</p>
-                        <p class="text-xs text-gray-400 mt-1">median {{ $data['median'] }} · simpangan baku
-                            {{ $data['std'] }}</p>
+                        <p class="text-3xl font-bold text-indigo-600">@score($data['mean'])</p>
+                        <p class="text-xs text-gray-400 mt-1">median @score($data['median']) · simpangan baku
+                            @score($data['std'])</p>
                     </div>
                     <div class="bg-white shadow-sm rounded-lg p-5">
                         <p class="text-sm text-gray-500">Nilai Tertinggi</p>
-                        <p class="text-3xl font-bold text-green-600">{{ $data['highest']['average'] }}</p>
+                        <p class="text-3xl font-bold text-green-600">@score($data['highest']['average'])</p>
                         <p class="text-xs text-gray-500 mt-1">{{ $data['highest']['name'] }}</p>
                     </div>
                     <div class="bg-white shadow-sm rounded-lg p-5">
                         <p class="text-sm text-gray-500">Nilai Terendah</p>
-                        <p class="text-3xl font-bold text-red-600">{{ $data['lowest']['average'] }}</p>
+                        <p class="text-3xl font-bold text-red-600">@score($data['lowest']['average'])</p>
                         <p class="text-xs text-gray-500 mt-1">{{ $data['lowest']['name'] }}</p>
                     </div>
                     <div class="bg-white shadow-sm rounded-lg p-5">

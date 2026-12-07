@@ -1,4 +1,8 @@
 
+@php
+    $weakScore = (int) config('lms.weak_score', 60);
+@endphp
+
 <x-app-layout>
     <x-slot name="header">
         <h2 class="font-semibold text-xl text-gray-800">
@@ -86,7 +90,7 @@
                         <div>
                             <p class="text-xs text-gray-500">Rata-rata nilai</p>
                             <p class="text-xl font-semibold text-gray-800">
-                                {{ $topic['average'] ?? '-' }}
+                                @score($topic['average'] ?? null)
                             </p>
                         </div>
 
@@ -98,7 +102,7 @@
                         </div>
 
                         <div>
-                            <p class="text-xs text-gray-500">Belum mencapai 60</p>
+                            <p class="text-xs text-gray-500">Belum mencapai {{ $weakScore }}</p>
                             <p class="text-xl font-semibold text-red-600">
                                 {{ $topic['not_passed'] }}
                             </p>
@@ -116,7 +120,7 @@
                         <div class="mt-5">
                             <div class="flex justify-between text-sm mb-2">
                                 <span class="text-gray-600">
-                                    Mahasiswa yang belum mencapai nilai 60
+                                    Mahasiswa yang belum mencapai nilai {{ $weakScore }}
                                 </span>
                                 <strong class="text-red-600">
                                     {{ $topic['not_passed_rate'] }}%

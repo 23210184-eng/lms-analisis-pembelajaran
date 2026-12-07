@@ -29,15 +29,15 @@
     <h1>Laporan Hasil Pembelajaran</h1>
     <p><strong>{{ $course->name }}</strong> ({{ $course->code }})</p>
     <p class="muted">Dosen: {{ $course->lecturer?->name ?? '-' }}</p>
-    <p class="muted">Tanggal: {{ now()->format('d-m-Y H:i') }}</p>
+    <p class="muted">Tanggal: {{ now()->translatedFormat('d-m-Y H:i') }}</p>
 
     <h2>Ringkasan Kelas</h2>
     <table>
         <tbody>
             <tr><th>Jumlah Mahasiswa</th><td>{{ $summary['student_count'] }}</td></tr>
             <tr><th>Mahasiswa Memiliki Nilai</th><td>{{ $summary['scored_count'] }}</td></tr>
-            <tr><th>Rata-rata Kelas</th><td>{{ $summary['mean'] ?? '-' }}</td></tr>
-            <tr><th>Median</th><td>{{ $summary['median'] ?? '-' }}</td></tr>
+            <tr><th>Rata-rata Kelas</th><td>@score($summary['mean'] ?? null)</td></tr>
+            <tr><th>Median</th><td>@score($summary['median'] ?? null)</td></tr>
             <tr><th>Tingkat Kelulusan</th><td>{{ $summary['pass_rate'] !== null ? $summary['pass_rate'] . '%' : '-' }}</td></tr>
             <tr><th>Nilai Minimal Lulus</th><td>{{ $summary['pass_score'] }}</td></tr>
         </tbody>
@@ -67,7 +67,7 @@
                     <td>{{ $loop->iteration }}</td>
                     <td>{{ $student['name'] }}</td>
                     <td>{{ $student['email'] }}</td>
-                    <td>{{ $student['average'] ?? '-' }}</td>
+                    <td>@score($student['average'] ?? null)</td>
                     <td>{{ $student['progress'] }}%</td>
                     <td>{{ $student['status'] }}</td>
                 </tr>
@@ -87,7 +87,7 @@
             @foreach ($topics['topics'] as $topic)
                 <tr>
                     <td>{{ $topic['title'] }}</td>
-                    <td>{{ $topic['average'] ?? '-' }}</td>
+                    <td>@score($topic['average'] ?? null)</td>
                     <td>{{ $topic['attempted'] }}</td>
                     <td>{{ $topic['not_attempted'] }}</td>
                     <td>{{ $topic['pass'] }}</td>
@@ -99,7 +99,7 @@
 
     <p class="muted" style="margin-top: 25px;">
         Laporan ini menggunakan data yang tersedia pada saat laporan dibuat.
-        Rata-rata nilai dihitung dari seluruh percobaan kuis.
+        Rata-rata nilai mahasiswa dihitung dari seluruh percobaan kuis; rata-rata kelas dihitung dari rata-rata tiap mahasiswa.
     </p>
 </body>
 </html>
