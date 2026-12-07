@@ -1,0 +1,2086 @@
+﻿
+========== routes/web.php ==========
+<?php
+
+use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\AnalysisController;
+use App\Http\Controllers\CourseController;
+use App\Http\Controllers\MaterialController;
+use App\Http\Controllers\QuizController;
+use App\Http\Controllers\RecommendationController;
+use App\Http\Controllers\ActivityController;
+use App\Http\Controllers\Student\ActivityAnalyticsController;
+use App\Http\Controllers\Student\QuizHistoryController;
+use Illuminate\Support\Facades\Route;
+
+
+Route::get('/', function () {
+    return view('welcome');
+});
+
+use App\Http\Controllers\DashboardController;
+
+Route::get('/dashboard', [DashboardController::class, 'index'])
+    ->middleware('auth')
+    ->name('dashboard');
+
+
+Route::get('/analisis/ringkasan', [AnalysisController::class, 'summary'])
+    ->middleware('auth')
+    ->name('analisis.ringkasan');
+
+Route::get('/analisis/topik', [AnalysisController::class, 'topics'])
+    ->middleware('auth')
+    ->name('analisis.topik');
+
+Route::get('/rekomendasi', [RecommendationController::class, 'index'])
+    ->middleware('auth')
+    ->name('recommendations.index');
+
+Route::post('/aktivitas/heartbeat', [ActivityController::class, 'heartbeat'])
+    ->middleware(['auth', 'throttle:10,1'])
+    ->name('activity.heartbeat');
+
+Route::get('/analisis/aktivitas', [AnalysisController::class, 'activity'])
+    ->middleware('auth')
+    ->name('analisis.aktivitas');
+
+Route::get('/aktivitas-belajar', [ActivityAnalyticsController::class, 'index'])
+    ->middleware('auth')
+    ->name('student.activity');
+
+Route::get('/riwayat-kuis', [QuizHistoryController::class, 'index'])
+    ->middleware('auth')
+    ->name('student.quiz-history');
+
+
+
+
+
+Route::middleware('auth')->group(function () {
+    Route::get('/mata-kuliah', [CourseController::class, 'index'])->name('courses.index');
+    Route::get('/mata-kuliah/{course}', [CourseController::class, 'show'])->name('courses.show');
+    Route::get('/materi/{material}', [MaterialController::class, 'show'])->name('materials.show');
+    Route::post('/materi/{material}/selesai', [MaterialController::class, 'toggle'])->name('materials.toggle');
+});
+
+    
+Route::middleware('auth')->group(function () {
+    Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
+    Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
+    Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
+});
+
+
+Route::middleware('auth')->group(function () {
+    Route::get('/kuis/{topic}', [QuizController::class, 'show'])->name('quiz.show');
+    Route::post('/kuis/{topic}', [QuizController::class, 'submit'])->name('quiz.submit');
+    Route::get('/kuis/hasil/{attempt}', [QuizController::class, 'result'])->name('quiz.result');
+});
+
+
+require __DIR__.'/auth.php';
+
+
+========== app/Models/User.php ==========
+<?php
+
+namespace App\Models;
+
+// use Illuminate\Contracts\Auth\MustVerifyEmail;
+use Database\Factories\UserFactory;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Notifications\Notifiable;
+
+#[Fillable(['name', 'email', 'password'])]
+#[Hidden(['password', 'remember_token'])]
+class User extends Authenticatable
+{
+    /** @use HasFactory<UserFactory> */
+    use HasFactory, Notifiable;
+
+    /**
+     * Get the attributes that should be cast.
+     *
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'email_verified_at' => 'datetime',
+            'password' => 'hashed',
+        ];
+    }
+
+    public function courses()
+    {
+        return $this->belongsToMany(Course::class, 'enrollments');
+    }
+
+    public function completedMaterials()
+    {
+        return $this->belongsToMany(Material::class, 'material_progress')->withTimestamps();
+    }
+    
+}
+
+
+========== app/Models/ActivityLog.php ==========
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\Auth;
+
+class ActivityLog extends Model
+{
+    protected $table = 'activity_logs';
+
+    protected $fillable = [
+        'user_id',
+        'action',
+        'course_id',
+        'topic_id',
+        'material_id',
+        'duration_seconds',
+        'created_at',
+        'updated_at',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'duration_seconds' => 'integer',
+            'created_at' => 'datetime',
+            'updated_at' => 'datetime',
+        ];
+    }
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    /**
+     * Simpan aktivitas pengguna yang sedang login.
+     */
+    public static function record(string $action, array $data = []): self
+    {
+        $userId = Auth::id();
+
+        if (! $userId) {
+            throw new \RuntimeException(
+                'Aktivitas tidak dapat dicatat karena pengguna belum login.'
+            );
+        }
+
+        return static::create([
+            'user_id' => $userId,
+            'action' => $action,
+            'course_id' => $data['course_id'] ?? null,
+            'topic_id' => $data['topic_id'] ?? null,
+            'material_id' => $data['material_id'] ?? null,
+            'duration_seconds' => $data['duration_seconds'] ?? 0,
+        ]);
+    }
+}
+
+========== app/Models/QuizAttempt.php ==========
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+
+class QuizAttempt extends Model
+{
+    protected $guarded = [];
+
+    public function topic() { return $this->belongsTo(Topic::class); }
+    public function answers() { return $this->hasMany(QuizAnswer::class); }
+}
+
+
+========== app/Http/Controllers/ProfileController.php ==========
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Http\Requests\ProfileUpdateRequest;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Redirect;
+use Illuminate\View\View;
+
+class ProfileController extends Controller
+{
+    /**
+     * Display the user's profile form.
+     */
+    public function edit(Request $request): View
+    {
+        return view('profile.edit', [
+            'user' => $request->user(),
+        ]);
+    }
+
+    /**
+     * Update the user's profile information.
+     */
+    public function update(ProfileUpdateRequest $request): RedirectResponse
+    {
+        $request->user()->fill($request->validated());
+
+        if ($request->user()->isDirty('email')) {
+            $request->user()->email_verified_at = null;
+        }
+
+        $request->user()->save();
+
+        return Redirect::route('profile.edit')->with('status', 'profile-updated');
+    }
+
+    /**
+     * Delete the user's account.
+     */
+    public function destroy(Request $request): RedirectResponse
+    {
+        $request->validateWithBag('userDeletion', [
+            'password' => ['required', 'current_password'],
+        ]);
+
+        $user = $request->user();
+
+        Auth::logout();
+
+        $user->delete();
+
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+
+        return Redirect::to('/');
+    }
+}
+
+
+========== app/Http/Requests/ProfileUpdateRequest.php ==========
+<?php
+
+namespace App\Http\Requests;
+
+use App\Models\User;
+use Illuminate\Contracts\Validation\ValidationRule;
+use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
+
+class ProfileUpdateRequest extends FormRequest
+{
+    /**
+     * Get the validation rules that apply to the request.
+     *
+     * @return array<string, ValidationRule|array<mixed>|string>
+     */
+    public function rules(): array
+    {
+        return [
+            'name' => ['required', 'string', 'max:255'],
+            'email' => [
+                'required',
+                'string',
+                'lowercase',
+                'email',
+                'max:255',
+                Rule::unique(User::class)->ignore($this->user()->id),
+            ],
+        ];
+    }
+}
+
+
+========== app/Http/Controllers/DashboardController.php ==========
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Assignment;
+use App\Models\Course;
+use App\Models\Material;
+use App\Services\RecommendationService;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+
+class DashboardController extends Controller
+{
+    public function index(Request $request, RecommendationService $recommendationService)
+    {
+        $user = $request->user();
+        $courseIds = $user->courses()->pluck('courses.id');
+
+        $doneIds = DB::table('material_progress')
+            ->where('user_id', $user->id)
+            ->pluck('material_id')
+            ->all();
+
+        // 1. Progres belajar keseluruhan
+        $materials = Material::whereHas('topic', fn ($q) => $q->whereIn('course_id', $courseIds));
+        $total = (clone $materials)->count();
+        $done = (clone $materials)->whereIn('id', $doneIds)->count();
+        $progress = $total ? (int) round($done / $total * 100) : 0;
+
+        // 2. Daftar mata kuliah beserta progresnya
+        $courses = $user->courses()
+            ->with('topics.materials')
+            ->get()
+            ->map(function (Course $course) use ($doneIds) {
+                $courseMaterials = $course->topics->flatMap->materials;
+                $courseTotal = $courseMaterials->count();
+                $courseDone = $courseMaterials->whereIn('id', $doneIds)->count();
+
+                return [
+                    'course'   => $course,
+                    'total'    => $courseTotal,
+                    'done'     => $courseDone,
+                    'progress' => $courseTotal ? (int) round($courseDone / $courseTotal * 100) : 0,
+                ];
+            });
+
+        // 3. Deadline terdekat
+        $deadlines = Assignment::with('course')
+            ->whereIn('course_id', $courseIds)
+            ->where('due_date', '>=', now())
+            ->orderBy('due_date')
+            ->take(3)
+            ->get();
+
+        // 4. Tiga rekomendasi teratas
+        $recommendations = $recommendationService->forUser($user)['items']->take(3);
+
+        return view('dashboard', compact(
+            'progress', 'done', 'total', 'courses', 'deadlines', 'recommendations'
+        ));
+    }
+}
+
+
+
+========== app/Http/Controllers/RecommendationController.php ==========
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Services\RecommendationService;
+use Illuminate\Support\Facades\Auth;
+
+class RecommendationController extends Controller
+{
+    public function index(RecommendationService $service)
+    {
+        $result = $service->forUser(Auth::user());
+
+        return view('recommendations.index', [
+            'items'  => $result['items'],
+            'counts' => $result['counts'],
+        ]);
+    }
+}
+
+
+
+========== app/Http/Controllers/Student/ActivityAnalyticsController.php ==========
+<?php
+
+namespace App\Http\Controllers\Student;
+
+use App\Http\Controllers\Controller;
+use App\Models\ActivityLog;
+use Illuminate\Http\Request;
+
+class ActivityAnalyticsController extends Controller
+{
+    public function index(Request $request)
+    {
+        $userId = $request->user()->id;
+
+        $allLogs = ActivityLog::query()
+            ->where('user_id', $userId)
+            ->where('action', 'view_material');
+
+        $totalSeconds = (int) (clone $allLogs)->sum('duration_seconds');
+
+        $totalVisits = (clone $allLogs)->count();
+
+        // Hitung hari aktif menggunakan hasil query tanggal, bukan kolom alias.
+        $activeDays = (clone $allLogs)
+            ->selectRaw('DATE(created_at) as activity_date')
+            ->distinct()
+            ->get()
+            ->count();
+
+        $logs = (clone $allLogs)
+            ->where('created_at', '>=', now()->subDays(6)->startOfDay())
+            ->get();
+
+        $dailyActivity = collect(range(6, 0))->map(function ($daysAgo) use ($logs) {
+            $date = now()->subDays($daysAgo)->startOfDay();
+
+            $seconds = $logs
+                ->filter(fn ($log) => $log->created_at->isSameDay($date))
+                ->sum('duration_seconds');
+
+            return [
+                'label' => $date->translatedFormat('D'),
+                'date' => $date->format('d M'),
+                'minutes' => (int) round($seconds / 60),
+            ];
+        });
+
+        $hourlyActivity = $logs
+            ->groupBy(fn ($log) => $log->created_at->format('H'))
+            ->map(fn ($items) => $items->count());
+
+        $mostActiveHour = $hourlyActivity->isEmpty()
+            ? null
+            : $hourlyActivity->sortDesc()->keys()->first();
+
+        $averageMinutes = $totalVisits > 0
+            ? (int) round($totalSeconds / 60 / $totalVisits)
+            : 0;
+
+        return view('student.activity', [
+            'totalMinutes' => (int) round($totalSeconds / 60),
+            'totalVisits' => $totalVisits,
+            'activeDays' => $activeDays,
+            'averageMinutes' => $averageMinutes,
+            'dailyActivity' => $dailyActivity,
+            'mostActiveHour' => $mostActiveHour,
+        ]);
+    }
+}
+
+
+========== app/Http/Controllers/Student/QuizHistoryController.php ==========
+<?php
+
+namespace App\Http\Controllers\Student;
+
+use App\Http\Controllers\Controller;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+
+class QuizHistoryController extends Controller
+{
+    public function index(Request $request)
+    {
+        $userId = $request->user()->id;
+
+        // Ambil semua pengerjaan kuis milik mahasiswa.
+        $attempts = DB::table('quiz_attempts')
+            ->join('topics', 'quiz_attempts.topic_id', '=', 'topics.id')
+            ->join('courses', 'topics.course_id', '=', 'courses.id')
+            ->where('quiz_attempts.user_id', $userId)
+            ->select([
+                'quiz_attempts.id',
+                'quiz_attempts.score',
+                'quiz_attempts.created_at',
+                'topics.id as topic_id',
+                'topics.title as topic_title',
+                'courses.id as course_id',
+                'courses.name as course_name',
+            ])
+            ->orderBy('quiz_attempts.created_at')
+            ->orderBy('quiz_attempts.id')
+            ->get();
+
+        $totalAttempts = $attempts->count();
+
+        $averageScore = $totalAttempts
+            ? round($attempts->avg('score'), 1)
+            : 0;
+
+        $highestScore = $totalAttempts
+            ? $attempts->max('score')
+            : 0;
+
+        $lowestScore = $totalAttempts
+            ? $attempts->min('score')
+            : 0;
+
+        // Rata-rata kelas berdasarkan pengerjaan kuis
+        // mahasiswa yang terdaftar pada mata kuliah yang sama.
+        $courseIds = $request->user()
+            ->courses()
+            ->pluck('courses.id');
+
+        $classAverages = collect();
+
+        if ($courseIds->isNotEmpty()) {
+            $classAverages = DB::table('quiz_attempts')
+                ->join('topics', 'quiz_attempts.topic_id', '=', 'topics.id')
+                ->join('enrollments', 'quiz_attempts.user_id', '=', 'enrollments.user_id')
+                ->whereIn('topics.course_id', $courseIds)
+                ->whereColumn('enrollments.course_id', 'topics.course_id')
+                ->select(
+                    'quiz_attempts.topic_id',
+                    DB::raw('AVG(quiz_attempts.score) as class_average')
+                )
+                ->groupBy('quiz_attempts.topic_id')
+                ->get()
+                ->keyBy('topic_id');
+        }
+
+        // Data grafik perkembangan nilai.
+        $chartItems = $attempts->values()->map(function ($attempt, $index) use (
+            $classAverages,
+            $attempts
+        ) {
+            $classAverage = $classAverages->get($attempt->topic_id);
+
+            return [
+                'number' => $index + 1,
+                'date' => \Carbon\Carbon::parse($attempt->created_at)
+                    ->format('d M Y'),
+                'score' => (float) $attempt->score,
+                'class_average' => $classAverage
+                    ? round((float) $classAverage->class_average, 1)
+                    : null,
+                'topic' => $attempt->topic_title,
+                'course' => $attempt->course_name,
+            ];
+        });
+
+        // Koordinat grafik SVG.
+        $chartCount = $chartItems->count();
+        $chartWidth = 780;
+        $chartLeft = 60;
+        $chartTop = 30;
+        $chartBottom = 260;
+        $chartHeight = $chartBottom - $chartTop;
+
+        $chartItems = $chartItems->map(function ($item, $index) use (
+            $chartCount,
+            $chartWidth,
+            $chartLeft,
+            $chartBottom,
+            $chartHeight
+        ) {
+            $x = $chartCount > 1
+                ? $chartLeft + ($index * $chartWidth / ($chartCount - 1))
+                : $chartLeft + ($chartWidth / 2);
+
+            $scoreY = $chartBottom - (
+                min(100, max(0, $item['score'])) / 100 * $chartHeight
+            );
+
+            $classY = $item['class_average'] !== null
+                ? $chartBottom - (
+                    min(100, max(0, $item['class_average'])) / 100 * $chartHeight
+                )
+                : null;
+
+            $item['x'] = round($x, 2);
+            $item['score_y'] = round($scoreY, 2);
+            $item['class_y'] = $classY !== null
+                ? round($classY, 2)
+                : null;
+
+            return $item;
+        });
+
+        $scorePoints = $chartItems
+            ->map(fn ($item) => "{$item['x']},{$item['score_y']}")
+            ->implode(' ');
+
+        $classPoints = $chartItems
+            ->filter(fn ($item) => $item['class_y'] !== null)
+            ->map(fn ($item) => "{$item['x']},{$item['class_y']}")
+            ->implode(' ');
+
+        // Ringkasan nilai per topik dan mata kuliah.
+        $topicSummary = $attempts
+            ->groupBy('topic_id')
+            ->map(function ($items, $topicId) {
+                return [
+                    'topic' => $items->first()->topic_title,
+                    'course' => $items->first()->course_name,
+                    'attempts' => $items->count(),
+                    'average' => round($items->avg('score'), 1),
+                    'best' => $items->max('score'),
+                    'latest' => $items->last()->score,
+                ];
+            })
+            ->values();
+
+        // Riwayat terbaru ditampilkan terlebih dahulu.
+        $history = $attempts
+            ->sortByDesc('created_at')
+            ->values();
+
+        return view('student.quiz-history', compact(
+            'totalAttempts',
+            'averageScore',
+            'highestScore',
+            'lowestScore',
+            'chartItems',
+            'scorePoints',
+            'classPoints',
+            'topicSummary',
+            'history'
+        ));
+    }
+}
+
+
+
+========== app/Services/RecommendationService.php ==========
+<?php
+
+namespace App\Services;
+
+use App\Models\QuizAttempt;
+use App\Models\Topic;
+use App\Models\User;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+
+class RecommendationService
+{
+    public function forUser(User $user): array
+    {
+        $courseIds = $user->courses()->pluck('courses.id');
+
+        $doneIds = DB::table('material_progress')
+            ->where('user_id', $user->id)
+            ->pluck('material_id')
+            ->all();
+
+        $topics = Topic::with(['course', 'materials'])
+            ->withCount('questions')
+            ->whereIn('course_id', $courseIds)
+            ->orderBy('course_id')
+            ->orderBy('order')
+            ->get();
+
+        $attemptsByTopic = QuizAttempt::where('user_id', $user->id)
+            ->whereIn('topic_id', $topics->pluck('id'))
+            ->orderBy('id')
+            ->get()
+            ->groupBy('topic_id');
+
+        $items = collect();
+
+        foreach ($topics as $topic) {
+            $item = $this->buildItem(
+                $topic,
+                $attemptsByTopic->get($topic->id, collect()),
+                $doneIds
+            );
+
+            if ($item !== null) {
+                $items->push($item);
+            }
+        }
+
+        $items = $items
+            ->sortBy([
+                ['priority', 'desc'],
+                ['sort_avg', 'asc'],
+            ])
+            ->values();
+
+        return [
+            'items' => $items,
+            'counts' => [
+                'Tinggi' => $items->where('priority', 3)->count(),
+                'Sedang' => $items->where('priority', 2)->count(),
+                'Rendah' => $items->where('priority', 1)->count(),
+            ],
+        ];
+    }
+
+    private function buildItem(
+        Topic $topic,
+        Collection $attempts,
+        array $doneIds
+    ): ?array {
+        $average = $attempts->isNotEmpty()
+            ? (int) round($attempts->avg('score'))
+            : null;
+
+        $hasQuiz = $topic->questions_count > 0;
+
+        $unfinished = $topic->materials
+            ->whereNotIn('id', $doneIds)
+            ->values();
+
+        $priority = 0;
+        $reasons = [];
+
+        // Prioritas berdasarkan hasil kuis.
+        if ($average === null) {
+            if ($hasQuiz) {
+                $priority = 2;
+                $reasons[] = 'Kamu belum mengerjakan kuis topik ini, jadi kemampuanmu belum bisa diukur.';
+            }
+        } elseif ($average < 60) {
+            $priority = 3;
+            $reasons[] = "Rata-rata nilai kuis ($average) di bawah 60.";
+        } elseif ($average < 75) {
+            $priority = 2;
+            $reasons[] = "Rata-rata nilai kuis ($average) belum mencapai 75.";
+        }
+
+        // Periksa penurunan nilai dari dua percobaan terakhir.
+        $declining = false;
+        $scores = $attempts->pluck('score')->values();
+
+        if ($scores->count() >= 2) {
+            $last = (int) $scores->last();
+            $previous = (int) $scores[$scores->count() - 2];
+
+            if ($last <= $previous - 10) {
+                $declining = true;
+                $priority = max($priority, 2);
+
+                $reasons[] = "Nilai terakhir turun dari $previous menjadi $last.";
+            }
+        }
+
+        // Periksa materi yang belum selesai.
+        if ($unfinished->isNotEmpty()) {
+            $count = $unfinished->count();
+
+            if ($priority === 0) {
+                $priority = 1;
+
+                $reasons[] = $average !== null
+                    ? "Nilai sudah baik, tetapi $count materi belum diselesaikan."
+                    : "$count materi pada topik ini belum diselesaikan.";
+            } else {
+                $reasons[] = "$count materi pada topik ini belum kamu selesaikan.";
+            }
+        }
+
+        if ($priority === 0) {
+            return null;
+        }
+
+        $needsPractice = $hasQuiz
+            && ($average === null || $average < 75 || $declining);
+
+        $steps = [];
+
+        // Materi yang belum selesai diletakkan lebih dahulu.
+        foreach ($unfinished->take(3) as $material) {
+            $steps[] = [
+                'type' => 'Materi',
+                'label' => "Pelajari: {$material->title}",
+                'url' => route('materials.show', $material),
+            ];
+        }
+
+        // Jika semua materi selesai tetapi nilai masih perlu ditingkatkan.
+        if (
+            $unfinished->isEmpty()
+            && $needsPractice
+            && $topic->materials->isNotEmpty()
+        ) {
+            $first = $topic->materials->first();
+
+            $steps[] = [
+                'type' => 'Materi',
+                'label' => "Baca ulang: {$first->title}",
+                'url' => route('materials.show', $first),
+            ];
+        }
+
+        if ($needsPractice) {
+            $steps[] = [
+                'type' => 'Kuis',
+                'label' => $average === null
+                    ? 'Kerjakan kuis topik ini'
+                    : 'Kerjakan ulang kuis (target nilai >= 75)',
+                'url' => route('quiz.show', $topic),
+            ];
+        }
+
+        return [
+            'topic_id' => $topic->id,
+            'topic' => $topic->title,
+            'course' => $topic->course->name,
+            'avg' => $average,
+            'sort_avg' => $average ?? 100,
+            'priority' => $priority,
+            'priority_label' => match ($priority) {
+                3 => 'Tinggi',
+                2 => 'Sedang',
+                default => 'Rendah',
+            },
+            'reasons' => $reasons,
+            'steps' => $steps,
+        ];
+    }
+}
+
+
+========== app/Services/ActivityPatternService.php ==========
+<?php
+
+namespace App\Services;
+
+use App\Models\User;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+
+class ActivityPatternService
+{
+    public function forUser(User $user): array
+    {
+        $logs = DB::table('activity_logs')
+            ->where('user_id', $user->id)
+            ->orderBy('created_at')
+            ->get()
+            ->each(function ($log) {
+                $log->created_at = Carbon::parse($log->created_at);
+            });
+
+        $weeks = [];
+
+        // Empat minggu terakhir, termasuk minggu berjalan.
+        for ($i = 3; $i >= 0; $i--) {
+            $start = now()->startOfWeek()->subWeeks($i);
+            $end = $start->copy()->endOfWeek();
+
+            $inWeek = $logs->filter(
+                fn ($log) => $log->created_at->between($start, $end)
+            );
+
+            $weeks[] = [
+                'label' => 'Mgg ' . $start->translatedFormat('d M'),
+
+                'days' => $inWeek
+                    ->map(fn ($log) => $log->created_at->toDateString())
+                    ->unique()
+                    ->count(),
+
+                'logins' => $inWeek
+                    ->where('action', 'login')
+                    ->count(),
+            ];
+        }
+
+        // Total durasi belajar hanya dari aktivitas membuka materi.
+        $views = $logs->where('action', 'view_material');
+
+        $totalSeconds = (int) $views->sum('duration_seconds');
+
+        $weekSeconds = (int) $views
+            ->filter(
+                fn ($log) => $log->created_at->gte(now()->startOfWeek())
+            )
+            ->sum('duration_seconds');
+
+        // Jam belajar berdasarkan aktivitas belajar.
+        $hours = array_fill(0, 24, 0);
+
+        $learningLogs = $logs->whereIn('action', [
+            'view_material',
+            'complete_material',
+            'submit_quiz',
+        ]);
+
+        foreach ($learningLogs as $log) {
+            $hour = (int) $log->created_at->format('G');
+            $hours[$hour]++;
+        }
+
+        $peakHour = max($hours) > 0
+            ? array_search(max($hours), $hours)
+            : null;
+
+        $last = $logs->last();
+
+        $daysInactive = $last
+            ? (int) $last->created_at
+                ->copy()
+                ->startOfDay()
+                ->diffInDays(now()->startOfDay())
+            : null;
+
+        return [
+            'has_data' => $logs->isNotEmpty(),
+            'weeks' => $weeks,
+            'active_days_this_week' => $weeks[3]['days'],
+            'total_seconds' => $totalSeconds,
+            'week_seconds' => $weekSeconds,
+            'hours' => $hours,
+            'peak_hour' => $peakHour,
+            'last_active' => $last?->created_at,
+            'days_inactive' => $daysInactive,
+        ];
+    }
+}
+
+
+========== resources/views/dashboard.blade.php ==========
+<x-app-layout>
+    <x-slot name="header">
+        <h2 class="font-semibold text-xl text-gray-800">Beranda</h2>
+    </x-slot>
+
+    <div class="py-8">
+        <div class="max-w-5xl mx-auto sm:px-6 lg:px-8 space-y-6">
+
+            {{-- Sapaan --}}
+            <div class="bg-white shadow-sm rounded-lg p-6">
+                <p class="text-gray-500">Selamat datang,</p>
+                <h3 class="text-2xl font-bold text-gray-800">{{ auth()->user()->name }}</h3>
+            </div>
+
+            {{-- Progres --}}
+            <div class="bg-white shadow-sm rounded-lg p-6">
+                <div class="flex justify-between mb-2">
+                    <h4 class="font-semibold text-gray-800">Progres Belajar</h4>
+                    <span class="text-sm text-gray-500">{{ $done }} dari {{ $total }} materi
+                        selesai</span>
+                </div>
+                <div class="w-full bg-gray-200 rounded-full h-4">
+                    <div class="bg-indigo-600 h-4 rounded-full" style="width: {{ $progress }}%"></div>
+                </div>
+                <p class="mt-2 text-right text-sm font-semibold text-indigo-600">{{ $progress }}%</p>
+            </div>
+
+            {{-- Mata Kuliah Saya --}}
+            <div class="bg-white shadow-sm rounded-lg p-6">
+                <div class="flex justify-between items-center mb-4">
+                    <h4 class="font-semibold text-gray-800">Mata Kuliah Saya</h4>
+                    <a href="{{ route('courses.index') }}" class="text-sm text-indigo-600 hover:underline">Lihat
+                        semua</a>
+                </div>
+
+                @forelse ($courses as $item)
+                    <a href="{{ route('courses.show', $item['course']) }}"
+                        class="block border-b last:border-0 py-3 hover:bg-gray-50 rounded">
+                        <div class="flex justify-between">
+                            <p class="font-medium text-gray-800">
+                                {{ $item['course']->name }}
+                                <span class="text-xs text-gray-400">{{ $item['course']->code }}</span>
+                            </p>
+                            <span class="text-sm font-semibold text-indigo-600">{{ $item['progress'] }}%</span>
+                        </div>
+                        <div class="w-full bg-gray-200 rounded-full h-2 mt-2">
+                            <div class="bg-indigo-600 h-2 rounded-full" style="width: {{ $item['progress'] }}%"></div>
+                        </div>
+                        <p class="text-xs text-gray-400 mt-1">
+                            {{ $item['done'] }} dari {{ $item['total'] }} materi selesai
+                        </p>
+                    </a>
+                @empty
+                    <p class="text-gray-400 text-sm">Kamu belum terdaftar di mata kuliah mana pun.</p>
+                @endforelse
+            </div>
+
+            <div class="grid md:grid-cols-2 gap-6">
+
+                {{-- Deadline --}}
+                <div class="bg-white shadow-sm rounded-lg p-6">
+                    <h4 class="font-semibold text-gray-800 mb-4">Deadline Terdekat</h4>
+                    @forelse ($deadlines as $task)
+                        <div class="border-b last:border-0 py-3">
+                            <p class="font-medium text-gray-800">{{ $task->title }}</p>
+                            <p class="text-sm text-gray-500">
+                                {{ $task->course->name }} Â·
+                                {{ $task->due_date->translatedFormat('d M Y, H:i') }}
+                                <span class="text-red-500">({{ $task->due_date->diffForHumans() }})</span>
+                            </p>
+                        </div>
+                    @empty
+                        <p class="text-gray-400 text-sm">Tidak ada deadline dalam waktu dekat.</p>
+                    @endforelse
+                </div>
+
+                {{-- Rekomendasi --}}
+                <div class="bg-white shadow-sm rounded-lg p-6">
+                    <div class="flex justify-between items-center mb-4">
+                        <h4 class="font-semibold text-gray-800">Rekomendasi untuk Kamu</h4>
+                        <a href="{{ route('recommendations.index') }}"
+                            class="text-sm text-indigo-600 hover:underline">Lihat semua</a>
+                    </div>
+
+                    @forelse ($recommendations as $rec)
+                        @php
+                            $recBadge = match ($rec['priority_label']) {
+                                'Tinggi' => 'bg-red-100 text-red-700',
+                                'Sedang' => 'bg-yellow-100 text-yellow-700',
+                                default => 'bg-blue-100 text-blue-700',
+                            };
+                        @endphp
+                        <a href="{{ $rec['steps'][0]['url'] ?? route('recommendations.index') }}"
+                            class="block border-b last:border-0 py-3 hover:bg-gray-50 rounded">
+                            <div class="flex justify-between items-start gap-2">
+                                <p class="font-medium text-gray-800">{{ $rec['topic'] }}</p>
+                                <span class="px-2 py-0.5 rounded-full text-xs font-semibold {{ $recBadge }}">
+                                    {{ $rec['priority_label'] }}
+                                </span>
+                            </div>
+                            <p class="text-sm text-gray-500">{{ $rec['course'] }}</p>
+                            <p class="text-xs text-gray-500 mt-1">{{ $rec['reasons'][0] }}</p>
+                            @if (!empty($rec['steps']))
+                                <p class="text-xs text-indigo-600 mt-1">{{ $rec['steps'][0]['label'] }} â†’</p>
+                            @endif
+                        </a>
+                    @empty
+                        <p class="text-gray-400 text-sm">Semua topik sudah baik. Pertahankan!</p>
+                    @endforelse
+                </div>
+            </div>
+        </div>
+    </div>
+</x-app-layout>
+
+
+========== resources/views/recommendations/index.blade.php ==========
+<x-app-layout>
+    <x-slot name="header">
+        <h2 class="font-semibold text-xl text-gray-800">Rekomendasi Belajar</h2>
+    </x-slot>
+
+    @php
+        $border = [
+            'Tinggi' => 'border-red-500',
+            'Sedang' => 'border-yellow-500',
+            'Rendah' => 'border-blue-400',
+        ];
+        $badge = [
+            'Tinggi' => 'bg-red-100 text-red-700',
+            'Sedang' => 'bg-yellow-100 text-yellow-700',
+            'Rendah' => 'bg-blue-100 text-blue-700',
+        ];
+    @endphp
+
+    <div class="py-8">
+        <div class="max-w-4xl mx-auto sm:px-6 lg:px-8 space-y-6">
+
+            {{-- Ringkasan --}}
+            <div class="grid grid-cols-3 gap-4">
+                <div class="bg-white shadow-sm rounded-lg p-5">
+                    <p class="text-sm text-gray-500">Prioritas Tinggi</p>
+                    <p class="text-3xl font-bold text-red-600">{{ $counts['Tinggi'] }}</p>
+                </div>
+                <div class="bg-white shadow-sm rounded-lg p-5">
+                    <p class="text-sm text-gray-500">Prioritas Sedang</p>
+                    <p class="text-3xl font-bold text-yellow-600">{{ $counts['Sedang'] }}</p>
+                </div>
+                <div class="bg-white shadow-sm rounded-lg p-5">
+                    <p class="text-sm text-gray-500">Prioritas Rendah</p>
+                    <p class="text-3xl font-bold text-blue-600">{{ $counts['Rendah'] }}</p>
+                </div>
+            </div>
+
+            @if ($items->isEmpty())
+                <div class="bg-white shadow-sm rounded-lg p-6 text-gray-600">
+                    Semua topik sudah dalam kondisi baik dan materi sudah selesai. Pertahankan!
+                </div>
+            @else
+                <p class="text-sm text-gray-500">
+                    Urutan di bawah adalah jalur belajar yang disarankan. Kerjakan dari atas ke bawah.
+                </p>
+
+                @foreach ($items as $i => $item)
+                    <div class="bg-white shadow-sm rounded-lg p-6 border-l-4 {{ $border[$item['priority_label']] }}">
+                        <div class="flex flex-wrap items-start justify-between gap-2">
+                            <div>
+                                <p class="text-xs text-gray-400">Langkah {{ $i + 1 }} Â· {{ $item['course'] }}</p>
+                                <h3 class="text-lg font-bold text-gray-800">{{ $item['topic'] }}</h3>
+                            </div>
+                            <div class="text-right">
+                                <span
+                                    class="px-3 py-1 rounded-full text-xs font-semibold {{ $badge[$item['priority_label']] }}">
+                                    Prioritas {{ $item['priority_label'] }}
+                                </span>
+                                <p class="text-sm text-gray-500 mt-1">
+                                    {{ $item['avg'] !== null ? 'Rata-rata nilai: ' . $item['avg'] : 'Belum ada nilai' }}
+                                </p>
+                            </div>
+                        </div>
+
+                        <div class="mt-4">
+                            <p class="text-sm font-semibold text-gray-700 mb-1">Mengapa disarankan?</p>
+                            <ul class="list-disc list-inside text-sm text-gray-600 space-y-1">
+                                @foreach ($item['reasons'] as $reason)
+                                    <li>{{ $reason }}</li>
+                                @endforeach
+                            </ul>
+                        </div>
+
+                        @if (count($item['steps']))
+                            <div class="mt-4">
+                                <p class="text-sm font-semibold text-gray-700 mb-2">Yang perlu kamu lakukan</p>
+                                <ol class="space-y-2">
+                                    @foreach ($item['steps'] as $step)
+                                        <li class="flex items-center gap-3">
+                                            <span
+                                                class="px-2 py-0.5 rounded text-xs font-semibold
+                                                {{ $step['type'] === 'Kuis' ? 'bg-purple-100 text-purple-700' : 'bg-indigo-100 text-indigo-700' }}">
+                                                {{ $step['type'] }}
+                                            </span>
+                                            <a href="{{ $step['url'] }}"
+                                                class="text-sm text-indigo-600 hover:underline">
+                                                {{ $step['label'] }}
+                                            </a>
+                                        </li>
+                                    @endforeach
+                                </ol>
+                            </div>
+                        @endif
+                    </div>
+                @endforeach
+            @endif
+
+            {{-- Penjelasan aturan --}}
+            <div class="bg-white shadow-sm rounded-lg p-6">
+                <h4 class="font-semibold text-gray-800 mb-3">Bagaimana rekomendasi ditentukan?</h4>
+                <table class="w-full text-sm">
+                    <thead>
+                        <tr class="text-left text-gray-500 border-b">
+                            <th class="py-2">Kondisi topik</th>
+                            <th class="py-2">Prioritas</th>
+                        </tr>
+                    </thead>
+                    <tbody class="text-gray-700">
+                        <tr class="border-b">
+                            <td class="py-2">Rata-rata nilai &lt; 60</td>
+                            <td class="py-2 text-red-600 font-semibold">Tinggi</td>
+                        </tr>
+                        <tr class="border-b">
+                            <td class="py-2">Rata-rata nilai 60-74</td>
+                            <td class="py-2 text-yellow-600 font-semibold">Sedang</td>
+                        </tr>
+                        <tr class="border-b">
+                            <td class="py-2">Belum mengerjakan kuis</td>
+                            <td class="py-2 text-yellow-600 font-semibold">Sedang</td>
+                        </tr>
+                        <tr class="border-b">
+                            <td class="py-2">Nilai terakhir turun â‰¥ 10 poin</td>
+                            <td class="py-2 text-yellow-600 font-semibold">Minimal Sedang</td>
+                        </tr>
+                        <tr>
+                            <td class="py-2">Nilai â‰¥ 75 tetapi materi belum selesai</td>
+                            <td class="py-2 text-blue-600 font-semibold">Rendah</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</x-app-layout>
+
+
+========== resources/views/student/activity.blade.php ==========
+<x-app-layout>
+    <x-slot name="header">
+        <h2 class="font-semibold text-xl text-gray-800 leading-tight">
+            Pola Aktivitas Belajar
+        </h2>
+    </x-slot>
+
+    <div class="py-8">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+
+            <div class="mb-6">
+                <h1 class="text-2xl font-bold text-gray-800">
+                    Aktivitas Belajar Saya
+                </h1>
+                <p class="text-sm text-gray-500 mt-1">
+                    Ringkasan kebiasaan belajar dan aktivitas mengakses materi.
+                </p>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-8">
+
+                <div class="bg-white rounded-xl shadow-sm p-5">
+                    <p class="text-sm text-gray-500">Total Waktu Belajar</p>
+                    <h3 class="text-2xl font-bold text-indigo-600 mt-2">
+                        {{ floor($totalMinutes / 60) }} jam
+                        {{ $totalMinutes % 60 }} menit
+                    </h3>
+                </div>
+
+                <div class="bg-white rounded-xl shadow-sm p-5">
+                    <p class="text-sm text-gray-500">Hari Aktif</p>
+                    <h3 class="text-2xl font-bold text-green-600 mt-2">
+                        {{ $activeDays }} hari
+                    </h3>
+                </div>
+
+                <div class="bg-white rounded-xl shadow-sm p-5">
+                    <p class="text-sm text-gray-500">Kunjungan Materi</p>
+                    <h3 class="text-2xl font-bold text-blue-600 mt-2">
+                        {{ $totalVisits }}
+                    </h3>
+                </div>
+
+                <div class="bg-white rounded-xl shadow-sm p-5">
+                    <p class="text-sm text-gray-500">Rata-rata per Kunjungan</p>
+                    <h3 class="text-2xl font-bold text-purple-600 mt-2">
+                        {{ $averageMinutes }} menit
+                    </h3>
+                </div>
+
+            </div>
+
+            <div class="bg-white rounded-xl shadow-sm p-6 mb-8">
+                <h3 class="font-semibold text-lg text-gray-800 mb-6">
+                    Aktivitas 7 Hari Terakhir
+                </h3>
+
+                @php
+                    $maxMinutes = max(1, $dailyActivity->max('minutes'));
+                @endphp
+
+                <div class="grid grid-cols-7 gap-3 items-end h-56">
+                    @foreach ($dailyActivity as $day)
+                        <div class="flex flex-col items-center justify-end h-full">
+                            <span class="text-xs text-gray-500 mb-2">
+                                {{ $day['minutes'] }} mnt
+                            </span>
+
+                            <div class="w-full max-w-12 bg-indigo-500 rounded-t-md"
+                                style="height: {{ max(4, ($day['minutes'] / $maxMinutes) * 130) }}px"></div>
+
+                            <span class="text-xs text-gray-600 mt-3">
+                                {{ $day['label'] }}
+                            </span>
+
+                            <span class="text-xs text-gray-400">
+                                {{ $day['date'] }}
+                            </span>
+                        </div>
+                    @endforeach
+                </div>
+            </div>
+
+            <div class="bg-white rounded-xl shadow-sm p-6">
+                <h3 class="font-semibold text-lg text-gray-800 mb-3">
+                    Kebiasaan Waktu Belajar
+                </h3>
+
+                @if ($mostActiveHour !== null)
+                    <p class="text-gray-600">
+                        Berdasarkan kunjungan materi dalam 7 hari terakhir,
+                        jam aktivitas tertinggi adalah sekitar
+                        <strong>{{ $mostActiveHour }}:00</strong>.
+                    </p>
+                @else
+                    <p class="text-gray-500">
+                        Belum ada data aktivitas belajar dalam 7 hari terakhir.
+                    </p>
+                @endif
+            </div>
+
+        </div>
+    </div>
+</x-app-layout>
+
+
+========== resources/views/student/quiz-history.blade.php ==========
+<x-app-layout>
+    <x-slot name="header">
+        <h2 class="font-semibold text-xl text-gray-800 leading-tight">
+            Perkembangan Nilai dan Riwayat Kuis
+        </h2>
+    </x-slot>
+
+    <div class="py-8">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+
+            <div class="mb-6">
+                <h1 class="text-2xl font-bold text-gray-800">
+                    Perkembangan Nilai Saya
+                </h1>
+                <p class="text-sm text-gray-500 mt-1">
+                    Pantau perkembangan nilai dan hasil pengerjaan kuis.
+                </p>
+            </div>
+
+            {{-- Statistik --}}
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-8">
+
+                <div class="bg-white rounded-xl shadow-sm p-5">
+                    <p class="text-sm text-gray-500">Rata-rata Nilai</p>
+                    <h3 class="text-2xl font-bold text-indigo-600 mt-2">
+                        {{ $averageScore }}
+                    </h3>
+                </div>
+
+                <div class="bg-white rounded-xl shadow-sm p-5">
+                    <p class="text-sm text-gray-500">Nilai Tertinggi</p>
+                    <h3 class="text-2xl font-bold text-green-600 mt-2">
+                        {{ $highestScore }}
+                    </h3>
+                </div>
+
+                <div class="bg-white rounded-xl shadow-sm p-5">
+                    <p class="text-sm text-gray-500">Nilai Terendah</p>
+                    <h3 class="text-2xl font-bold text-orange-600 mt-2">
+                        {{ $lowestScore }}
+                    </h3>
+                </div>
+
+                <div class="bg-white rounded-xl shadow-sm p-5">
+                    <p class="text-sm text-gray-500">Total Pengerjaan</p>
+                    <h3 class="text-2xl font-bold text-purple-600 mt-2">
+                        {{ $totalAttempts }}
+                    </h3>
+                </div>
+
+            </div>
+
+            {{-- Grafik perkembangan nilai --}}
+            <div class="bg-white rounded-xl shadow-sm p-6 mb-8">
+                <div class="mb-5">
+                    <h3 class="font-semibold text-lg text-gray-800">
+                        Grafik Perkembangan Nilai
+                    </h3>
+                    <p class="text-sm text-gray-500 mt-1">
+                        Perbandingan nilai pengerjaanmu dengan rata-rata
+                        pengerjaan mahasiswa lain pada topik yang sama.
+                    </p>
+                </div>
+
+                @if ($chartItems->isNotEmpty())
+                    <div class="flex flex-wrap gap-5 text-sm mb-5">
+                        <div class="flex items-center gap-2">
+                            <span class="w-3 h-3 rounded-full bg-indigo-600"></span>
+                            <span class="text-gray-600">Nilai Saya</span>
+                        </div>
+
+                        <div class="flex items-center gap-2">
+                            <span class="w-3 h-3 rounded-full bg-orange-500"></span>
+                            <span class="text-gray-600">Rata-rata Kelas</span>
+                        </div>
+                    </div>
+
+                    <div class="w-full overflow-x-auto">
+                        <svg viewBox="0 0 900 320" class="w-full min-w-[600px]" role="img"
+                            aria-label="Grafik perkembangan nilai dan rata-rata kelas">
+                            {{-- Garis bantu --}}
+                            @foreach ([0, 25, 50, 75, 100] as $value)
+                                @php
+                                    $y = 260 - ($value / 100) * 230;
+                                @endphp
+
+                                <line x1="60" y1="{{ $y }}" x2="840" y2="{{ $y }}"
+                                    stroke="#e5e7eb" stroke-dasharray="4 4" />
+
+                                <text x="42" y="{{ $y + 4 }}" text-anchor="end" font-size="12" fill="#6b7280">
+                                    {{ $value }}
+                                </text>
+                            @endforeach
+
+                            {{-- Sumbu --}}
+                            <line x1="60" y1="30" x2="60" y2="260" stroke="#9ca3af" />
+
+                            <line x1="60" y1="260" x2="840" y2="260" stroke="#9ca3af" />
+
+                            {{-- Garis nilai mahasiswa --}}
+                            @if ($chartItems->count() > 1)
+                                <polyline points="{{ $scorePoints }}" fill="none" stroke="#4f46e5" stroke-width="3"
+                                    stroke-linecap="round" stroke-linejoin="round" />
+                            @endif
+
+                            {{-- Garis rata-rata kelas --}}
+                            @if ($classPoints !== '' && $chartItems->count() > 1)
+                                <polyline points="{{ $classPoints }}" fill="none" stroke="#f97316" stroke-width="3"
+                                    stroke-dasharray="7 5" stroke-linecap="round" stroke-linejoin="round" />
+                            @endif
+
+                            {{-- Titik nilai mahasiswa dan kelas --}}
+                            @foreach ($chartItems as $item)
+                                <circle cx="{{ $item['x'] }}" cy="{{ $item['score_y'] }}" r="5" fill="#4f46e5">
+                                    <title>
+                                        {{ $item['topic'] }}:
+                                        {{ $item['score'] }}
+                                    </title>
+                                </circle>
+
+                                @if ($item['class_y'] !== null)
+                                    <circle cx="{{ $item['x'] }}" cy="{{ $item['class_y'] }}" r="4" fill="#f97316">
+                                        <title>
+                                            Rata-rata kelas:
+                                            {{ $item['class_average'] }}
+                                        </title>
+                                    </circle>
+                                @endif
+
+                                <text x="{{ $item['x'] }}" y="282" text-anchor="middle" font-size="11"
+                                    fill="#6b7280">
+                                    {{ $item['number'] }}
+                                </text>
+                            @endforeach
+
+                            <text x="450" y="310" text-anchor="middle" font-size="12" fill="#6b7280">
+                                Urutan pengerjaan kuis
+                            </text>
+                        </svg>
+                    </div>
+
+                    <p class="text-xs text-gray-400 mt-3">
+                        Angka pada sumbu bawah menunjukkan urutan pengerjaan.
+                        Rata-rata kelas dihitung dari pengerjaan mahasiswa
+                        terdaftar pada mata kuliah dan topik yang sama.
+                    </p>
+                @else
+                    <div class="py-10 text-center">
+                        <p class="font-medium text-gray-700">
+                            Belum ada data perkembangan nilai.
+                        </p>
+                        <p class="text-sm text-gray-500 mt-1">
+                            Kerjakan kuis terlebih dahulu untuk melihat grafik.
+                        </p>
+                        <a href="{{ route('courses.index') }}"
+                            class="inline-block mt-4 px-5 py-2 rounded-lg bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700">
+                            Lihat Mata Kuliah
+                        </a>
+                    </div>
+                @endif
+            </div>
+
+            {{-- Ringkasan per topik --}}
+            <div class="bg-white rounded-xl shadow-sm p-6 mb-8">
+                <h3 class="font-semibold text-lg text-gray-800 mb-5">
+                    Ringkasan Nilai per Topik
+                </h3>
+
+                @if ($topicSummary->isNotEmpty())
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-sm text-left">
+                            <thead class="text-gray-500 border-b">
+                                <tr>
+                                    <th class="py-3 pr-4">Mata Kuliah</th>
+                                    <th class="py-3 pr-4">Topik</th>
+                                    <th class="py-3 pr-4">Pengerjaan</th>
+                                    <th class="py-3 pr-4">Rata-rata</th>
+                                    <th class="py-3 pr-4">Terbaik</th>
+                                    <th class="py-3">Terakhir</th>
+                                </tr>
+                            </thead>
+
+                            <tbody>
+                                @foreach ($topicSummary as $item)
+                                    <tr class="border-b last:border-0">
+                                        <td class="py-3 pr-4">
+                                            {{ $item['course'] }}
+                                        </td>
+
+                                        <td class="py-3 pr-4 font-medium text-gray-800">
+                                            {{ $item['topic'] }}
+                                        </td>
+
+                                        <td class="py-3 pr-4">
+                                            {{ $item['attempts'] }} kali
+                                        </td>
+
+                                        <td class="py-3 pr-4">
+                                            {{ $item['average'] }}
+                                        </td>
+
+                                        <td class="py-3 pr-4 text-green-600 font-semibold">
+                                            {{ $item['best'] }}
+                                        </td>
+
+                                        <td class="py-3">
+                                            {{ $item['latest'] }}
+                                        </td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                @else
+                    <p class="text-gray-500">
+                        Belum ada ringkasan nilai per topik.
+                    </p>
+                @endif
+            </div>
+
+            {{-- Riwayat kuis --}}
+            <div class="bg-white rounded-xl shadow-sm p-6">
+                <h3 class="font-semibold text-lg text-gray-800 mb-5">
+                    Riwayat Pengerjaan Kuis
+                </h3>
+
+                @if ($history->isNotEmpty())
+                    <div class="space-y-4">
+                        @foreach ($history as $item)
+                            <div
+                                class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b last:border-0 pb-4 last:pb-0">
+                                <div>
+                                    <p class="font-semibold text-gray-800">
+                                        {{ $item->topic_title }}
+                                    </p>
+
+                                    <p class="text-sm text-gray-500">
+                                        {{ $item->course_name }}
+                                    </p>
+
+                                    <p class="text-xs text-gray-400 mt-1">
+                                        {{ \Carbon\Carbon::parse($item->created_at)->format('d M Y, H:i') }}
+                                    </p>
+                                </div>
+
+                                <div class="flex items-center justify-between sm:justify-end gap-5">
+                                    <div class="text-left sm:text-right">
+                                        <span
+                                            class="text-lg font-bold
+                                            {{ $item->score >= 80 ? 'text-green-600' : ($item->score >= 60 ? 'text-yellow-600' : 'text-red-600') }}">
+                                            {{ $item->score }}
+                                        </span>
+
+                                        <p class="text-xs text-gray-500">
+                                            Nilai
+                                        </p>
+                                    </div>
+
+                                    <a href="{{ route('quiz.result', $item->id) }}"
+                                        class="px-4 py-2 rounded-lg bg-indigo-50 text-indigo-700 text-sm font-semibold hover:bg-indigo-100">
+                                        Lihat Hasil
+                                    </a>
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+                @else
+                    <p class="text-gray-500">
+                        Belum ada riwayat pengerjaan kuis.
+                    </p>
+                @endif
+            </div>
+
+        </div>
+    </div>
+</x-app-layout>
+
+
+========== resources/views/profile/edit.blade.php ==========
+<x-app-layout>
+    <x-slot name="header">
+        <h2 class="font-semibold text-xl text-gray-800 leading-tight">
+            {{ __('Profile') }}
+        </h2>
+    </x-slot>
+
+    <div class="py-12">
+        <div class="max-w-7xl mx-auto sm:px-6 lg:px-8 space-y-6">
+            <div class="p-4 sm:p-8 bg-white shadow sm:rounded-lg">
+                <div class="max-w-xl">
+                    @include('profile.partials.update-profile-information-form')
+                </div>
+            </div>
+
+            <div class="p-4 sm:p-8 bg-white shadow sm:rounded-lg">
+                <div class="max-w-xl">
+                    @include('profile.partials.update-password-form')
+                </div>
+            </div>
+
+            <div class="p-4 sm:p-8 bg-white shadow sm:rounded-lg">
+                <div class="max-w-xl">
+                    @include('profile.partials.delete-user-form')
+                </div>
+            </div>
+        </div>
+    </div>
+</x-app-layout>
+
+
+========== resources/views/layouts/navigation.blade.php ==========
+<nav x-data="{ open: false }" class="bg-white border-b border-gray-100">
+    <!-- Primary Navigation Menu -->
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="flex justify-between h-16">
+            <div class="flex">
+                <!-- Logo -->
+                <div class="shrink-0 flex items-center">
+                    <a href="{{ route('dashboard') }}">
+                        <x-application-logo class="block h-9 w-auto fill-current text-gray-800" />
+                    </a>
+                </div>
+
+                <!-- Navigation Links -->
+                <div class="hidden space-x-8 sm:-my-px sm:ms-10 sm:flex">
+                    <x-nav-link :href="route('dashboard')" :active="request()->routeIs('dashboard')">
+                        {{ __('Dashboard') }}
+                    </x-nav-link>
+
+                    <x-nav-link :href="route('analisis.ringkasan')" :active="request()->routeIs('analisis.*')">
+                        {{ __('Analisis Belajar') }}
+                    </x-nav-link>
+
+                </div>
+            </div>
+
+            <!-- Settings Dropdown -->
+            <div class="hidden sm:flex sm:items-center sm:ms-6">
+                <x-dropdown align="right" width="48">
+                    <x-slot name="trigger">
+                        <button
+                            class="inline-flex items-center px-3 py-2 border border-transparent text-sm leading-4 font-medium rounded-md text-gray-500 bg-white hover:text-gray-700 focus:outline-none transition ease-in-out duration-150">
+                            <div>{{ Auth::user()->name }}</div>
+
+                            <div class="ms-1">
+                                <svg class="fill-current h-4 w-4" xmlns="http://www.w3.org/2000/svg"
+                                    viewBox="0 0 20 20">
+                                    <path fill-rule="evenodd"
+                                        d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z"
+                                        clip-rule="evenodd" />
+                                </svg>
+                            </div>
+                        </button>
+                    </x-slot>
+
+                    <x-slot name="content">
+                        <x-dropdown-link :href="route('profile.edit')">
+                            {{ __('Profile') }}
+                        </x-dropdown-link>
+
+                        <!-- Authentication -->
+                        <form method="POST" action="{{ route('logout') }}">
+                            @csrf
+
+                            <x-dropdown-link :href="route('logout')"
+                                onclick="event.preventDefault();
+                                                this.closest('form').submit();">
+                                {{ __('Log Out') }}
+                            </x-dropdown-link>
+                        </form>
+                    </x-slot>
+                </x-dropdown>
+            </div>
+
+            <!-- Hamburger -->
+            <div class="-me-2 flex items-center sm:hidden">
+                <button @click="open = ! open"
+                    class="inline-flex items-center justify-center p-2 rounded-md text-gray-400 hover:text-gray-500 hover:bg-gray-100 focus:outline-none focus:bg-gray-100 focus:text-gray-500 transition duration-150 ease-in-out">
+                    <svg class="h-6 w-6" stroke="currentColor" fill="none" viewBox="0 0 24 24">
+                        <path :class="{ 'hidden': open, 'inline-flex': !open }" class="inline-flex"
+                            stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M4 6h16M4 12h16M4 18h16" />
+                        <path :class="{ 'hidden': !open, 'inline-flex': open }" class="hidden" stroke-linecap="round"
+                            stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Responsive Navigation Menu -->
+    <div :class="{ 'block': open, 'hidden': !open }" class="hidden sm:hidden">
+        < class="pt-2 pb-3 space-y-1">
+            <x-responsive-nav-link :href="route('dashboard')" :active="request()->routeIs('dashboard')">
+                {{ __('Dashboard') }}
+            </x-responsive-nav-link>
+
+            <x-nav-link :href="route('courses.index')" :active="request()->routeIs('courses.*') || request()->routeIs('materials.*')">
+                {{ __('Mata Kuliah') }}
+            </x-nav-link>
+
+            <x-responsive-nav-link :href="route('courses.index')" :active="request()->routeIs('courses.*') || request()->routeIs('materials.*')">
+                {{ __('Mata Kuliah') }}
+            </x-responsive-nav-link>
+
+
+            <x-responsive-nav-link :href="route('analisis.ringkasan')" :active="request()->routeIs('analisis.*')">
+                {{ __('Analisis Belajar') }}
+            </x-responsive-nav-link>
+
+            <x-nav-link :href="route('recommendations.index')" :active="request()->routeIs('recommendations.*')">
+                {{ __('Rekomendasi') }}
+            </x-nav-link>
+
+            <x-responsive-nav-link :href="route('recommendations.index')" :active="request()->routeIs('recommendations.*')">
+                {{ __('Rekomendasi') }}
+            </x-responsive-nav-link>
+
+
+            <!-- Responsive Settings Options -->
+            <div class="pt-4 pb-1 border-t border-gray-200">
+                <div class="px-4">
+                    <div class="font-medium text-base text-gray-800">{{ Auth::user()->name }}</div>
+                    <div class="font-medium text-sm text-gray-500">{{ Auth::user()->email }}</div>
+                </div>
+
+                <div class="mt-3 space-y-1">
+                    <x-responsive-nav-link :href="route('profile.edit')">
+                        {{ __('Profile') }}
+                    </x-responsive-nav-link>
+
+                    <!-- Authentication -->
+                    <form method="POST" action="{{ route('logout') }}">
+                        @csrf
+
+                        <x-responsive-nav-link :href="route('logout')"
+                            onclick="event.preventDefault();
+                                        this.closest('form').submit();">
+                            {{ __('Log Out') }}
+                        </x-responsive-nav-link>
+                    </form>
+                </div>
+            </div>
+    </div>
+</nav>
+
+
+========== D:\Laravel\lms-analisis\database\migrations\0001_01_01_000000_create_users_table.php ==========
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    /**
+     * Run the migrations.
+     */
+    public function up(): void
+    {
+        Schema::create('users', function (Blueprint $table) {
+            $table->id();
+            $table->string('name');
+            $table->string('email')->unique();
+            $table->timestamp('email_verified_at')->nullable();
+            $table->string('password');
+            $table->rememberToken();
+            $table->timestamps();
+        });
+
+        Schema::create('password_reset_tokens', function (Blueprint $table) {
+            $table->string('email')->primary();
+            $table->string('token');
+            $table->timestamp('created_at')->nullable();
+        });
+
+        Schema::create('sessions', function (Blueprint $table) {
+            $table->string('id')->primary();
+            $table->foreignId('user_id')->nullable()->index();
+            $table->string('ip_address', 45)->nullable();
+            $table->text('user_agent')->nullable();
+            $table->longText('payload');
+            $table->integer('last_activity')->index();
+        });
+    }
+
+    /**
+     * Reverse the migrations.
+     */
+    public function down(): void
+    {
+        Schema::dropIfExists('users');
+        Schema::dropIfExists('password_reset_tokens');
+        Schema::dropIfExists('sessions');
+    }
+};
+
+
+========== D:\Laravel\lms-analisis\database\migrations\0001_01_01_000001_create_cache_table.php ==========
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    /**
+     * Run the migrations.
+     */
+    public function up(): void
+    {
+        Schema::create('cache', function (Blueprint $table) {
+            $table->string('key')->primary();
+            $table->mediumText('value');
+            $table->bigInteger('expiration')->index();
+        });
+
+        Schema::create('cache_locks', function (Blueprint $table) {
+            $table->string('key')->primary();
+            $table->string('owner');
+            $table->bigInteger('expiration')->index();
+        });
+    }
+
+    /**
+     * Reverse the migrations.
+     */
+    public function down(): void
+    {
+        Schema::dropIfExists('cache');
+        Schema::dropIfExists('cache_locks');
+    }
+};
+
+
+========== D:\Laravel\lms-analisis\database\migrations\0001_01_01_000002_create_jobs_table.php ==========
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    /**
+     * Run the migrations.
+     */
+    public function up(): void
+    {
+        Schema::create('jobs', function (Blueprint $table) {
+            $table->id();
+            $table->string('queue')->index();
+            $table->longText('payload');
+            $table->unsignedSmallInteger('attempts');
+            $table->unsignedInteger('reserved_at')->nullable();
+            $table->unsignedInteger('available_at');
+            $table->unsignedInteger('created_at');
+        });
+
+        Schema::create('job_batches', function (Blueprint $table) {
+            $table->string('id')->primary();
+            $table->string('name');
+            $table->integer('total_jobs');
+            $table->integer('pending_jobs');
+            $table->integer('failed_jobs');
+            $table->longText('failed_job_ids');
+            $table->mediumText('options')->nullable();
+            $table->integer('cancelled_at')->nullable();
+            $table->integer('created_at');
+            $table->integer('finished_at')->nullable();
+        });
+
+        Schema::create('failed_jobs', function (Blueprint $table) {
+            $table->id();
+            $table->string('uuid')->unique();
+            $table->string('connection');
+            $table->string('queue');
+            $table->longText('payload');
+            $table->longText('exception');
+            $table->timestamp('failed_at')->useCurrent();
+
+            $table->index(['connection', 'queue', 'failed_at']);
+        });
+    }
+
+    /**
+     * Reverse the migrations.
+     */
+    public function down(): void
+    {
+        Schema::dropIfExists('jobs');
+        Schema::dropIfExists('job_batches');
+        Schema::dropIfExists('failed_jobs');
+    }
+};
+
+
+========== D:\Laravel\lms-analisis\database\migrations\2026_12_02_070544_create_lms_tables.php ==========
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    /**
+     * Run the migrations.
+     */
+    public function up(): void
+{
+    Schema::create('courses', function (Blueprint $table) {
+        $table->id();
+        $table->string('code');
+        $table->string('name');
+        $table->timestamps();
+    });
+
+    Schema::create('topics', function (Blueprint $table) {
+        $table->id();
+        $table->foreignId('course_id')->constrained()->cascadeOnDelete();
+        $table->string('title');
+        $table->unsignedSmallInteger('order')->default(1);
+        $table->timestamps();
+    });
+
+    Schema::create('materials', function (Blueprint $table) {
+        $table->id();
+        $table->foreignId('topic_id')->constrained()->cascadeOnDelete();
+        $table->string('title');
+        $table->string('type')->default('pdf');
+        $table->timestamps();
+    });
+
+    Schema::create('assignments', function (Blueprint $table) {
+        $table->id();
+        $table->foreignId('course_id')->constrained()->cascadeOnDelete();
+        $table->string('title');
+        $table->dateTime('due_date');
+        $table->timestamps();
+    });
+
+    Schema::create('quiz_attempts', function (Blueprint $table) {
+        $table->id();
+        $table->foreignId('user_id')->constrained()->cascadeOnDelete();
+        $table->foreignId('topic_id')->constrained()->cascadeOnDelete();
+        $table->unsignedTinyInteger('score');
+        $table->timestamps();
+    });
+
+    Schema::create('enrollments', function (Blueprint $table) {
+        $table->id();
+        $table->foreignId('user_id')->constrained()->cascadeOnDelete();
+        $table->foreignId('course_id')->constrained()->cascadeOnDelete();
+        $table->unique(['user_id', 'course_id']);
+        $table->timestamps();
+    });
+
+    // Baris ada = materi sudah diselesaikan mahasiswa
+    Schema::create('material_progress', function (Blueprint $table) {
+        $table->id();
+        $table->foreignId('user_id')->constrained()->cascadeOnDelete();
+        $table->foreignId('material_id')->constrained()->cascadeOnDelete();
+        $table->unique(['user_id', 'material_id']);
+        $table->timestamps();
+    });
+}
+
+public function down(): void
+{
+    Schema::dropIfExists('material_progress');
+    Schema::dropIfExists('enrollments');
+    Schema::dropIfExists('quiz_attempts');
+    Schema::dropIfExists('assignments');
+    Schema::dropIfExists('materials');
+    Schema::dropIfExists('topics');
+    Schema::dropIfExists('courses');
+}
+};
+
+========== D:\Laravel\lms-analisis\database\migrations\2026_12_02_084058_add_content_to_materials_table.php ==========
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    /**
+     * Run the migrations.
+     */
+    public function up(): void
+{
+    Schema::table('materials', function (Blueprint $table) {
+        $table->text('content')->nullable()->after('type');
+    });
+}
+
+public function down(): void
+{
+    Schema::table('materials', function (Blueprint $table) {
+        $table->dropColumn('content');
+    });
+}
+
+};
+
+
+========== D:\Laravel\lms-analisis\database\migrations\2026_12_02_091337_create_quiz_tables.php ==========
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    /**
+     * Run the migrations.
+     */
+    public function up(): void
+{
+    Schema::create('questions', function (Blueprint $table) {
+        $table->id();
+        $table->foreignId('topic_id')->constrained()->cascadeOnDelete();
+        $table->text('text');
+        $table->timestamps();
+    });
+
+    Schema::create('choices', function (Blueprint $table) {
+        $table->id();
+        $table->foreignId('question_id')->constrained()->cascadeOnDelete();
+        $table->string('text');
+        $table->boolean('is_correct')->default(false);
+        $table->timestamps();
+    });
+
+    Schema::create('quiz_answers', function (Blueprint $table) {
+        $table->id();
+        $table->foreignId('quiz_attempt_id')->constrained()->cascadeOnDelete();
+        $table->foreignId('question_id')->constrained()->cascadeOnDelete();
+        $table->foreignId('choice_id')->nullable()->constrained()->nullOnDelete();
+        $table->boolean('is_correct')->default(false);
+        $table->timestamps();
+    });
+}
+
+public function down(): void
+{
+    Schema::dropIfExists('quiz_answers');
+    Schema::dropIfExists('choices');
+    Schema::dropIfExists('questions');
+}
+};
+
+
+
+========== D:\Laravel\lms-analisis\database\migrations\2026_12_02_094605_create_activity_logs_table.php ==========
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    /**
+     * Run the migrations.
+     */
+    public function up(): void
+{
+    Schema::create('activity_logs', function (Blueprint $table) {
+        $table->id();
+        $table->foreignId('user_id')->constrained()->cascadeOnDelete();
+        $table->string('action', 40);
+        $table->unsignedBigInteger('course_id')->nullable();
+        $table->unsignedBigInteger('topic_id')->nullable();
+        $table->unsignedBigInteger('material_id')->nullable();
+        $table->unsignedInteger('duration_seconds')->default(0);
+        $table->timestamps();
+
+        $table->index(['user_id', 'created_at']);
+    });
+}
+
+public function down(): void
+{
+    Schema::dropIfExists('activity_logs');
+}
+};
+
+

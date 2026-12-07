@@ -1,0 +1,516 @@
+﻿
+========== D:\Laravel\lms-analisis\app\Services\ActivityPatternService.php ==========
+<?php
+
+namespace App\Services;
+
+use App\Models\User;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+
+class ActivityPatternService
+{
+    public function forUser(User $user): array
+    {
+        $logs = DB::table('activity_logs')
+            ->where('user_id', $user->id)
+            ->orderBy('created_at')
+            ->get()
+            ->each(fn ($log) => $log->created_at = Carbon::parse($log->created_at));
+
+        // 1. Hari aktif per minggu (4 minggu terakhir, termasuk minggu ini)
+        $weeks = [];
+        for ($i = 3; $i >= 0; $i--) {
+            $start = now()->startOfWeek()->subWeeks($i);
+            $end = $start->copy()->endOfWeek();
+
+            $inWeek = $logs->filter(fn ($l) => $l->created_at->between($start, $end));
+
+            $weeks[] = [
+                'label'  => 'Mgg ' . $start->translatedFormat('d M'),
+                'days'   => $inWeek->map(fn ($l) => $l->created_at->toDateString())->unique()->count(),
+                'logins' => $inWeek->where('action', 'login')->count(),
+            ];
+        }
+
+        // 2. Total waktu belajar (dari durasi membuka materi)
+        $views = $logs->where('action', 'view_material');
+        $totalSeconds = (int) $views->sum('duration_seconds');
+        $weekSeconds = (int) $views
+            ->filter(fn ($l) => $l->created_at->gte(now()->startOfWeek()))
+            ->sum('duration_seconds');
+
+        // 3. Jam belajar paling sering
+        $hours = array_fill(0, 24, 0);
+        foreach ($logs->whereIn('action', ['view_material', 'complete_material', 'submit_quiz']) as $log) {
+            $hours[(int) $log->created_at->format('G')]++;
+        }
+        $peakHour = max($hours) > 0 ? array_search(max($hours), $hours) : null;
+
+        // 4. Terakhir aktif
+        $last = $logs->last();
+        $daysInactive = $last
+            ? (int) abs($last->created_at->copy()->startOfDay()->diffInDays(now()->startOfDay()))
+            : null;
+
+        return [
+            'has_data'              => $logs->isNotEmpty(),
+            'weeks'                 => $weeks,
+            'active_days_this_week' => $weeks[3]['days'],
+            'total_seconds'         => $totalSeconds,
+            'week_seconds'          => $weekSeconds,
+            'hours'                 => $hours,
+            'peak_hour'             => $peakHour,
+            'last_active'           => $last?->created_at,
+            'days_inactive'         => $daysInactive,
+        ];
+    }
+}
+
+
+
+========== D:\Laravel\lms-analisis\app\Services\LearningSummaryService.php ==========
+<?php
+
+namespace App\Services;
+
+use App\Models\Material;
+use App\Models\QuizAttempt;
+use App\Models\User;
+use Illuminate\Support\Facades\DB;
+
+class LearningSummaryService
+{
+    public function forUser(User $user): array
+    {
+        $courseIds = $user->courses()->pluck('courses.id');
+
+        // 1. Progres belajar
+        $materials = Material::whereHas('topic', fn ($q) => $q->whereIn('course_id', $courseIds));
+        $total = (clone $materials)->count();
+        $done = (clone $materials)
+            ->whereIn('id', DB::table('material_progress')->where('user_id', $user->id)->pluck('material_id'))
+            ->count();
+        $progress = $total ? (int) round($done / $total * 100) : 0;
+
+        // 2. Nilai kuis
+        $attempts = QuizAttempt::with('topic')
+            ->where('user_id', $user->id)
+            ->whereHas('topic', fn ($q) => $q->whereIn('course_id', $courseIds))
+            ->get();
+
+        $average = $attempts->count() ? round($attempts->avg('score'), 1) : null;
+
+        // 3. Rata-rata per topik (diurutkan dari terendah)
+        $byTopic = $attempts
+            ->groupBy('topic_id')
+            ->map(fn ($group) => [
+                'title' => $group->first()->topic->title,
+                'avg'   => (int) round($group->avg('score')),
+            ])
+            ->sortBy('avg')
+            ->values();
+
+        // 4. Status
+        [$status, $reasons] = $this->determineStatus($average, $progress);
+
+        return [
+            'average'   => $average,
+            'progress'  => $progress,
+            'done'      => $done,
+            'total'     => $total,
+            'attempts'  => $attempts->count(),
+            'lowest'    => $byTopic->first(),
+            'highest'   => $byTopic->last(),
+            'status'    => $status,
+            'reasons'   => $reasons,
+        ];
+    }
+
+    private function determineStatus(?float $average, int $progress): array
+    {
+        if ($average === null) {
+            return ['Belum Ada Data', ['Belum ada kuis yang dikerjakan.']];
+        }
+
+        // Cek Berisiko lebih dulu
+        $risk = [];
+        if ($average < 60) {
+            $risk[] = "Rata-rata nilai ($average) di bawah 60.";
+        }
+        if ($progress < 30) {
+            $risk[] = "Progres belajar ($progress%) di bawah 30%.";
+        }
+        if ($risk) {
+            return ['Berisiko', $risk];
+        }
+
+        // Aman: dua-duanya bagus
+        if ($average >= 75 && $progress >= 60) {
+            return ['Aman', ['Nilai dan progres belajar sudah baik.']];
+        }
+
+        // Sisanya: Perlu Perhatian
+        $notes = [];
+        if ($average < 75) {
+            $notes[] = "Rata-rata nilai ($average) belum mencapai 75.";
+        }
+        if ($progress < 60) {
+            $notes[] = "Progres belajar ($progress%) belum mencapai 60%.";
+        }
+
+        return ['Perlu Perhatian', $notes];
+    }
+}
+
+
+========== D:\Laravel\lms-analisis\app\Services\RecommendationService.php ==========
+<?php
+
+namespace App\Services;
+
+use App\Models\QuizAttempt;
+use App\Models\Topic;
+use App\Models\User;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+
+class RecommendationService
+{
+    public function forUser(User $user): array
+    {
+        $courseIds = $user->courses()->pluck('courses.id');
+
+        $doneIds = DB::table('material_progress')
+            ->where('user_id', $user->id)
+            ->pluck('material_id')
+            ->all();
+
+        $topics = Topic::with(['course', 'materials'])
+            ->withCount('questions')
+            ->whereIn('course_id', $courseIds)
+            ->orderBy('course_id')
+            ->orderBy('order')
+            ->get();
+
+        $attemptsByTopic = QuizAttempt::where('user_id', $user->id)
+            ->whereIn('topic_id', $topics->pluck('id'))
+            ->orderBy('id')
+            ->get()
+            ->groupBy('topic_id');
+
+        $items = collect();
+
+        foreach ($topics as $topic) {
+            $item = $this->buildItem(
+                $topic,
+                $attemptsByTopic->get($topic->id, collect()),
+                $doneIds
+            );
+
+            if ($item) {
+                $items->push($item);
+            }
+        }
+
+        // Prioritas tertinggi dulu, lalu nilai terendah dulu
+        $items = $items->sortBy([['priority', 'desc'], ['sort_avg', 'asc']])->values();
+
+        return [
+            'items'  => $items,
+            'counts' => [
+                'Tinggi' => $items->where('priority', 3)->count(),
+                'Sedang' => $items->where('priority', 2)->count(),
+                'Rendah' => $items->where('priority', 1)->count(),
+            ],
+        ];
+    }
+
+    private function buildItem(Topic $topic, Collection $attempts, array $doneIds): ?array
+    {
+        $avg = $attempts->isNotEmpty() ? (int) round($attempts->avg('score')) : null;
+        $hasQuiz = $topic->questions_count > 0;
+        $unfinished = $topic->materials->whereNotIn('id', $doneIds)->values();
+
+        $priority = 0;
+        $reasons = [];
+
+        // Aturan berdasarkan nilai
+        if ($avg === null) {
+            if ($hasQuiz) {
+                $priority = 2;
+                $reasons[] = 'Kamu belum mengerjakan kuis topik ini, jadi kemampuanmu belum bisa diukur.';
+            }
+        } elseif ($avg < 60) {
+            $priority = 3;
+            $reasons[] = "Rata-rata nilai kuis ($avg) di bawah 60.";
+        } elseif ($avg < 75) {
+            $priority = 2;
+            $reasons[] = "Rata-rata nilai kuis ($avg) belum mencapai 75.";
+        }
+
+        // Aturan berdasarkan tren nilai
+        $declining = false;
+        $scores = $attempts->pluck('score')->values();
+
+        if ($scores->count() >= 2) {
+            $last = $scores->last();
+            $previous = $scores[$scores->count() - 2];
+
+            if ($last <= $previous - 10) {
+                $declining = true;
+                $priority = max($priority, 2);
+                $reasons[] = "Nilai terakhir turun dari $previous menjadi $last.";
+            }
+        }
+
+        // Aturan berdasarkan materi yang belum selesai
+        if ($unfinished->isNotEmpty()) {
+            $n = $unfinished->count();
+
+            if ($priority === 0) {
+                $priority = 1;
+                $reasons[] = $avg !== null
+                    ? "Nilai sudah baik, tetapi $n materi belum diselesaikan."
+                    : "$n materi pada topik ini belum diselesaikan.";
+            } else {
+                $reasons[] = "$n materi pada topik ini belum kamu selesaikan.";
+            }
+        }
+
+        if ($priority === 0) {
+            return null; // tidak ada yang perlu direkomendasikan
+        }
+
+        // Susun langkah belajar: materi dulu, lalu kuis
+        $needsPractice = $hasQuiz && ($avg === null || $avg < 75 || $declining);
+        $steps = [];
+
+        foreach ($unfinished->take(3) as $material) {
+            $steps[] = [
+                'type'  => 'Materi',
+                'label' => "Pelajari: {$material->title}",
+                'url'   => route('materials.show', $material),
+            ];
+        }
+
+        if ($unfinished->isEmpty() && $needsPractice && $topic->materials->isNotEmpty()) {
+            $first = $topic->materials->first();
+            $steps[] = [
+                'type'  => 'Materi',
+                'label' => "Baca ulang: {$first->title}",
+                'url'   => route('materials.show', $first),
+            ];
+        }
+
+        if ($needsPractice) {
+            $steps[] = [
+                'type'  => 'Kuis',
+                'label' => $avg === null
+                    ? 'Kerjakan kuis topik ini'
+                    : 'Kerjakan ulang kuis (target nilai â‰¥ 75)',
+                'url'   => route('quiz.show', $topic),
+            ];
+        }
+
+        return [
+            'topic_id'       => $topic->id,
+            'topic'          => $topic->title,
+            'course'         => $topic->course->name,
+            'avg'            => $avg,
+            'sort_avg'       => $avg ?? 100,
+            'priority'       => $priority,
+            'priority_label' => match ($priority) {
+                3 => 'Tinggi',
+                2 => 'Sedang',
+                default => 'Rendah',
+            },
+            'reasons'        => $reasons,
+            'steps'          => $steps,
+        ];
+    }
+}
+
+
+========== D:\Laravel\lms-analisis\app\Services\TopicMasteryService.php ==========
+<?php
+
+namespace App\Services;
+
+use App\Models\QuizAttempt;
+use App\Models\User;
+
+class TopicMasteryService
+{
+    public function forUser(User $user): array
+    {
+        $courseIds = $user->courses()->pluck('courses.id');
+
+        $topics = QuizAttempt::with('topic.course')
+            ->where('user_id', $user->id)
+            ->whereHas('topic', fn ($q) => $q->whereIn('course_id', $courseIds))
+            ->get()
+            ->groupBy('topic_id')
+            ->map(function ($group) {
+                $topic = $group->first()->topic;
+                $avg = (int) round($group->avg('score'));
+
+                return [
+                    'title'    => $topic->title,
+                    'course'   => $topic->course->name,
+                    'order'    => $topic->order,
+                    'avg'      => $avg,
+                    'attempts' => $group->count(),
+                    'level'    => $this->level($avg),
+                ];
+            })
+            ->sortBy([['course', 'asc'], ['order', 'asc']])
+            ->values();
+
+        return [
+            'topics' => $topics,
+            'counts' => [
+                'Kuat'  => $topics->where('level', 'Kuat')->count(),
+                'Cukup' => $topics->where('level', 'Cukup')->count(),
+                'Lemah' => $topics->where('level', 'Lemah')->count(),
+            ],
+        ];
+    }
+
+    private function level(int $avg): string
+    {
+        if ($avg >= 75) {
+            return 'Kuat';
+        }
+
+        if ($avg >= 60) {
+            return 'Cukup';
+        }
+
+        return 'Lemah';
+    }
+}
+
+
+========== D:\Laravel\lms-analisis\app\Http\Requests\ProfileUpdateRequest.php ==========
+<?php
+
+namespace App\Http\Requests;
+
+use App\Models\User;
+use Illuminate\Contracts\Validation\ValidationRule;
+use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
+
+class ProfileUpdateRequest extends FormRequest
+{
+    /**
+     * Get the validation rules that apply to the request.
+     *
+     * @return array<string, ValidationRule|array<mixed>|string>
+     */
+    public function rules(): array
+    {
+        return [
+            'name' => ['required', 'string', 'max:255'],
+            'email' => [
+                'required',
+                'string',
+                'lowercase',
+                'email',
+                'max:255',
+                Rule::unique(User::class)->ignore($this->user()->id),
+            ],
+        ];
+    }
+}
+
+
+========== D:\Laravel\lms-analisis\app\Http\Requests\Auth\LoginRequest.php ==========
+<?php
+
+namespace App\Http\Requests\Auth;
+
+use Illuminate\Auth\Events\Lockout;
+use Illuminate\Contracts\Validation\ValidationRule;
+use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+
+class LoginRequest extends FormRequest
+{
+    /**
+     * Determine if the user is authorized to make this request.
+     */
+    public function authorize(): bool
+    {
+        return true;
+    }
+
+    /**
+     * Get the validation rules that apply to the request.
+     *
+     * @return array<string, ValidationRule|array<mixed>|string>
+     */
+    public function rules(): array
+    {
+        return [
+            'email' => ['required', 'string', 'email'],
+            'password' => ['required', 'string'],
+        ];
+    }
+
+    /**
+     * Attempt to authenticate the request's credentials.
+     *
+     * @throws ValidationException
+     */
+    public function authenticate(): void
+    {
+        $this->ensureIsNotRateLimited();
+
+        if (! Auth::attempt($this->only('email', 'password'), $this->boolean('remember'))) {
+            RateLimiter::hit($this->throttleKey());
+
+            throw ValidationException::withMessages([
+                'email' => trans('auth.failed'),
+            ]);
+        }
+
+        RateLimiter::clear($this->throttleKey());
+    }
+
+    /**
+     * Ensure the login request is not rate limited.
+     *
+     * @throws ValidationException
+     */
+    public function ensureIsNotRateLimited(): void
+    {
+        if (! RateLimiter::tooManyAttempts($this->throttleKey(), 5)) {
+            return;
+        }
+
+        event(new Lockout($this));
+
+        $seconds = RateLimiter::availableIn($this->throttleKey());
+
+        throw ValidationException::withMessages([
+            'email' => trans('auth.throttle', [
+                'seconds' => $seconds,
+                'minutes' => ceil($seconds / 60),
+            ]),
+        ]);
+    }
+
+    /**
+     * Get the rate limiting throttle key for the request.
+     */
+    public function throttleKey(): string
+    {
+        return Str::transliterate(Str::lower($this->string('email')).'|'.$this->ip());
+    }
+}
+
