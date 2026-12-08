@@ -1,4 +1,4 @@
-<x-app-layout>
+﻿<x-app-layout>
     <x-slot name="header">
         <h2 class="font-semibold text-xl text-gray-800">Beranda Dosen</h2>
     </x-slot>
@@ -12,7 +12,7 @@
     @endphp
 
     <div class="py-8">
-        <div class="max-w-6xl mx-auto sm:px-6 lg:px-8 space-y-6">
+        <div class="max-w-none mx-auto sm:px-6 lg:px-8 space-y-6">
 
             {{-- Sapaan --}}
             <div class="bg-white shadow-sm rounded-lg p-6">
@@ -90,13 +90,13 @@
                                             style="width: {{ $pct($counts['Berisiko'], $total) }}%"></div>
                                     </div>
                                     <div class="flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-600 mt-2">
-                                        <span><span class="text-green-600">●</span> Aman {{ $counts['Aman'] }}</span>
-                                        <span><span class="text-yellow-500">●</span> Perlu Perhatian
+                                        <span><span class="text-green-600">â—</span> Aman {{ $counts['Aman'] }}</span>
+                                        <span><span class="text-yellow-500">â—</span> Perlu Perhatian
                                             {{ $counts['Perlu Perhatian'] }}</span>
-                                        <span><span class="text-red-600">●</span> Berisiko
+                                        <span><span class="text-red-600">â—</span> Berisiko
                                             {{ $counts['Berisiko'] }}</span>
                                         @if ($counts['Belum Ada Data'] > 0)
-                                            <span><span class="text-gray-400">●</span> Belum ada data
+                                            <span><span class="text-gray-400">â—</span> Belum ada data
                                                 {{ $counts['Belum Ada Data'] }}</span>
                                         @endif
                                     </div>
@@ -186,10 +186,11 @@
                     <p class="mt-4 text-xs text-gray-400">
                         Berisiko: rata-rata nilai &lt; {{ config('lms.weak_score', 60) }} atau progres belajar
                         &lt; {{ config('lms.risk_progress', 30) }}%. Aturannya sama dengan tab Analisis Kelas &gt;
-                        Mahasiswa Berisiko. Tidak login ≥ {{ config('lms.inactive_days', 7) }} hari ditandai merah.
+                        Mahasiswa Berisiko. Tidak login â‰¥ {{ config('lms.inactive_days', 7) }} hari ditandai merah.
                     </p>
                 @endif
             </div>
         </div>
     </div>
 </x-app-layout>
+

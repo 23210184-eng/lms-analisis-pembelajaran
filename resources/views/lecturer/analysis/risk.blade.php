@@ -1,6 +1,6 @@
-<x-app-layout>
+﻿<x-app-layout>
     <x-slot name="header">
-        <h2 class="font-semibold text-xl text-gray-800">Analisis Kelas · Mahasiswa Berisiko</h2>
+        <h2 class="font-semibold text-xl text-gray-800">Analisis Kelas Â· Mahasiswa Berisiko</h2>
     </x-slot>
 
     @php
@@ -12,7 +12,7 @@
     @endphp
 
     <div class="py-8">
-        <div class="max-w-6xl mx-auto sm:px-6 lg:px-8 space-y-6">
+        <div class="max-w-none mx-auto sm:px-6 lg:px-8 space-y-6">
 
             @include('lecturer.analysis._tabs')
             @include('lecturer._alerts')
@@ -50,7 +50,7 @@
                                         <td class="py-3 pr-4">
                                             <p class="font-medium text-gray-800">{{ $r['name'] }}</p>
                                             <p class="text-xs text-gray-400">
-                                                nilai @score($r['average'] ?? null) · progres {{ $r['progress'] }}%
+                                                nilai @score($r['average'] ?? null) Â· progres {{ $r['progress'] }}%
                                             </p>
                                         </td>
                                         <td class="py-3 pr-4">
@@ -77,7 +77,7 @@
                     <p class="mt-4 text-xs text-gray-400">
                         Faktor risiko: rata-rata nilai &lt; {{ config('lms.weak_score', 60) }}, progres
                         &lt; {{ config('lms.risk_progress', 30) }}%, atau tidak login
-                        ≥ {{ config('lms.inactive_days', 7) }} hari.
+                        â‰¥ {{ config('lms.inactive_days', 7) }} hari.
                         Dua faktor atau lebih = Tinggi, satu faktor = Sedang. Pengingat muncul di Beranda mahasiswa.
                     </p>
                 @endif
@@ -85,3 +85,4 @@
         </div>
     </div>
 </x-app-layout>
+

@@ -1,140 +1,101 @@
 <x-app-layout>
-    <x-slot name="header">
-        <h2 class="font-semibold text-xl text-gray-800">{{ $course->name }}</h2>
-    </x-slot>
-
-    <div class="py-8">
-        <div class="max-w-5xl mx-auto sm:px-6 lg:px-8 space-y-6">
-
+    <div class="w-full px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+        <div>
             <p class="text-sm text-gray-500">
-                <a href="{{ route('lecturer.courses.index') }}" class="hover:underline">Kelola Mata Kuliah</a> /
+                <a href="{{ route('lecturer.courses.index') }}" class="text-indigo-600 hover:underline">Kelola Mata Kuliah</a>
+                <span class="mx-1">/</span>
                 {{ $course->name }}
             </p>
-
-            @include('lecturer.courses._tabs')
-            @include('lecturer._alerts')
-
-            {{-- Tambah topik --}}
-            <form method="POST" action="{{ route('lecturer.topics.store', $course) }}"
-                class="bg-white shadow-sm rounded-lg p-6 flex flex-wrap gap-3 items-end">
-                @csrf
-                <div class="flex-1 min-w-[220px]">
-                    <label class="block text-sm font-medium text-gray-700 mb-1">Topik baru</label>
-                    <input type="text" name="title" required maxlength="150"
-                        placeholder="Contoh: Routing dan Controller" class="w-full rounded-lg border-gray-300 text-sm">
+            <div class="mt-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <div>
+                    <h1 class="text-2xl font-bold text-gray-900">Topik &amp; Materi</h1>
+                    <p class="mt-1 text-sm text-gray-500">
+                        Susun topik pembelajaran dan lampirkan materi untuk mahasiswa.
+                    </p>
                 </div>
-                <button class="px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm font-semibold hover:bg-indigo-700">
-                    Tambah Topik
-                </button>
-            </form>
+                <a href="{{ route('lecturer.topics.create', $course) }}"
+                    class="inline-flex items-center justify-center px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700">
+                    + Tambah Topik
+                </a>
+            </div>
+        </div>
 
-            @forelse ($topics as $topic)
-                <div class="bg-white shadow-sm rounded-lg p-6" x-data="{ editing: false, adding: false }">
+        @include('lecturer.courses._tabs')
+        @include('lecturer._alerts')
 
-                    {{-- Judul topik --}}
-                    <div x-show="!editing" class="flex flex-wrap items-center justify-between gap-2">
-                        <div>
-                            <p class="text-xs text-gray-400">
-                                Topik {{ $topic->order }} · {{ $topic->materials->count() }} materi ·
-                                {{ $topic->questions_count }} soal kuis
-                            </p>
-                            <h4 class="text-lg font-bold text-gray-800">{{ $topic->title }}</h4>
-                        </div>
-                        <div class="flex gap-2 text-sm">
-                            <button type="button" @click="editing = true"
-                                class="px-3 py-1 rounded bg-gray-100 hover:bg-gray-200">Ubah</button>
-                            <form method="POST" action="{{ route('lecturer.topics.destroy', $topic) }}"
-                                onsubmit="return confirm('Hapus topik ini beserta semua materi, soal, dan riwayat kuisnya?')">
-                                @csrf @method('DELETE')
-                                <button class="px-3 py-1 rounded bg-red-50 text-red-600 hover:bg-red-100">Hapus</button>
-                            </form>
-                        </div>
-                    </div>
-
-                    {{-- Form ubah topik --}}
-                    <form x-show="editing" style="display: none;" method="POST"
-                        action="{{ route('lecturer.topics.update', $topic) }}" class="flex flex-wrap gap-3 items-end">
-                        @csrf @method('PUT')
-                        <div class="w-24">
-                            <label class="block text-xs text-gray-500 mb-1">Urutan</label>
-                            <input type="number" name="order" value="{{ $topic->order }}" min="1"
-                                max="99" required class="w-full rounded-lg border-gray-300 text-sm">
-                        </div>
-                        <div class="flex-1 min-w-[200px]">
-                            <label class="block text-xs text-gray-500 mb-1">Judul topik</label>
-                            <input type="text" name="title" value="{{ $topic->title }}" required maxlength="150"
-                                class="w-full rounded-lg border-gray-300 text-sm">
-                        </div>
-                        <button
-                            class="px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm font-semibold">Simpan</button>
-                        <button type="button" @click="editing = false"
-                            class="px-4 py-2 bg-gray-100 rounded-lg text-sm">Batal</button>
-                    </form>
-
-                    {{-- Daftar materi --}}
-                    <ul class="mt-4 divide-y">
-                        @forelse ($topic->materials as $material)
-                            <li class="flex items-center gap-3 py-2">
-                                <span
-                                    class="text-xs uppercase px-2 py-0.5 rounded bg-indigo-50 text-indigo-600 font-semibold">
-                                    {{ $material->type }}
-                                </span>
-                                <span class="text-sm text-gray-800">{{ $material->title }}</span>
-                                <div class="ml-auto flex gap-2 text-sm">
-                                    <a href="{{ route('lecturer.materials.edit', $material) }}"
-                                        class="px-3 py-1 rounded bg-gray-100 hover:bg-gray-200">Ubah</a>
-                                    <form method="POST" action="{{ route('lecturer.materials.destroy', $material) }}"
-                                        onsubmit="return confirm('Hapus materi ini?')">
-                                        @csrf @method('DELETE')
-                                        <button
-                                            class="px-3 py-1 rounded bg-red-50 text-red-600 hover:bg-red-100">Hapus</button>
-                                    </form>
-                                </div>
-                            </li>
-                        @empty
-                            <li class="py-2 text-sm text-gray-400">Belum ada materi di topik ini.</li>
-                        @endforelse
-                    </ul>
-
-                    {{-- Tambah materi --}}
-                    <button type="button" @click="adding = !adding"
-                        class="mt-3 text-sm text-indigo-600 hover:underline">
-                        <span x-text="adding ? 'Tutup form' : '+ Tambah materi'"></span>
-                    </button>
-
-                    <form x-show="adding" style="display: none;" method="POST"
-                        action="{{ route('lecturer.materials.store', $topic) }}" class="mt-3 space-y-3 border-t pt-4">
-                        @csrf
-                        <div class="grid md:grid-cols-3 gap-3">
-                            <div class="md:col-span-2">
-                                <label class="block text-xs text-gray-500 mb-1">Judul materi</label>
-                                <input type="text" name="title" required maxlength="150"
-                                    class="w-full rounded-lg border-gray-300 text-sm">
-                            </div>
-                            <div>
-                                <label class="block text-xs text-gray-500 mb-1">Jenis</label>
-                                <select name="type" class="w-full rounded-lg border-gray-300 text-sm">
-                                    @foreach ($types as $value => $label)
-                                        <option value="{{ $value }}">{{ $label }}</option>
-                                    @endforeach
-                                </select>
-                            </div>
-                        </div>
-                        <div>
-                            <label class="block text-xs text-gray-500 mb-1">Isi materi (teks, atau tautan untuk
-                                video/PDF)</label>
-                            <textarea name="content" rows="5" class="w-full rounded-lg border-gray-300 text-sm"></textarea>
-                        </div>
-                        <button class="px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm font-semibold">
-                            Simpan Materi
-                        </button>
-                    </form>
+        <div class="bg-white rounded-xl border border-gray-200 overflow-hidden">
+            @if ($topics->isEmpty())
+                <div class="p-6 text-gray-500">
+                    Belum ada topik. Tambahkan topik pertama untuk mulai menyusun materi.
                 </div>
-            @empty
-                <div class="bg-white shadow-sm rounded-lg p-6 text-gray-500">
-                    Belum ada topik. Tambahkan topik pertama di atas.
+            @else
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm text-left">
+                        <thead class="bg-gray-50 text-gray-600">
+                            <tr>
+                                <th class="px-5 py-3 font-semibold w-16">No.</th>
+                                <th class="px-5 py-3 font-semibold">Judul Topik</th>
+                                <th class="px-5 py-3 font-semibold text-center">Materi</th>
+                                <th class="px-5 py-3 font-semibold text-center">Soal</th>
+                                <th class="px-5 py-3 font-semibold">Status Kuis</th>
+                                <th class="px-5 py-3 font-semibold text-right">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-gray-100">
+                            @foreach ($topics as $index => $topic)
+                                <tr class="hover:bg-gray-50">
+                                    <td class="px-5 py-4 text-gray-500">{{ $index + 1 }}</td>
+                                    <td class="px-5 py-4">
+                                        <p class="font-medium text-gray-900">{{ $topic->title }}</p>
+                                        <p class="text-xs text-gray-500 mt-1">Urutan {{ $topic->order }}</p>
+                                    </td>
+                                    <td class="px-5 py-4 text-center text-gray-700">{{ $topic->materials_count }}</td>
+                                    <td class="px-5 py-4 text-center text-gray-700">{{ $topic->questions_count }}</td>
+                                    <td class="px-5 py-4">
+                                        @if ($topic->questions_count > 0)
+                                            <span class="inline-flex items-center rounded-full bg-green-100 px-2.5 py-1 text-xs font-semibold text-green-700">
+                                                Aktif
+                                            </span>
+                                        @else
+                                            <span class="inline-flex items-center rounded-full bg-gray-100 px-2.5 py-1 text-xs font-semibold text-gray-600">
+                                                Belum ada soal
+                                            </span>
+                                        @endif
+                                    </td>
+                                    <td class="px-5 py-4">
+                                        <div class="flex flex-wrap items-center justify-end gap-2">
+                                            <a href="{{ route('lecturer.topics.show', [$course, $topic]) }}"
+                                                class="px-3 py-1.5 rounded-lg bg-indigo-50 text-indigo-700 text-xs font-semibold hover:bg-indigo-100">
+                                                Kelola
+                                            </a>
+                                            <a href="{{ route('lecturer.topics.edit', $topic) }}"
+                                                class="px-3 py-1.5 rounded-lg bg-gray-100 text-gray-700 text-xs font-semibold hover:bg-gray-200">
+                                                Ubah
+                                            </a>
+                                            @if ($topic->quiz_attempts_count > 0)
+                                                <span class="px-3 py-1.5 rounded-lg bg-gray-50 text-gray-500 text-xs"
+                                                    title="Topik ini sudah dikerjakan {{ $topic->quiz_attempts_count }} kali oleh mahasiswa sehingga tidak bisa dihapus.">
+                                                    Sudah dikerjakan
+                                                </span>
+                                            @else
+                                                <form method="POST" action="{{ route('lecturer.topics.destroy', $topic) }}"
+                                                    onsubmit="return confirm('Hapus topik ini beserta semua materi dan soalnya?')">
+                                                    @csrf
+                                                    @method('DELETE')
+                                                    <button type="submit"
+                                                        class="px-3 py-1.5 rounded-lg bg-red-50 text-red-600 text-xs font-semibold hover:bg-red-100">
+                                                        Hapus
+                                                    </button>
+                                                </form>
+                                            @endif
+                                        </div>
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
                 </div>
-            @endforelse
+            @endif
         </div>
     </div>
 </x-app-layout>

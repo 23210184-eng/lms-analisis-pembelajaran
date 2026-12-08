@@ -10,4 +10,5 @@ class Question extends Model
 
     public function topic() { return $this->belongsTo(Topic::class); }
     public function choices() { return $this->hasMany(Choice::class); }
+    public function quizAnswers() { return $this->hasMany(QuizAnswer::class); }
 }

@@ -1,6 +1,6 @@
-<x-app-layout>
+﻿<x-app-layout>
     <x-slot name="header">
-        <h2 class="font-semibold text-xl text-gray-800">Analisis Kelas · Kelompok Belajar</h2>
+        <h2 class="font-semibold text-xl text-gray-800">Analisis Kelas Â· Kelompok Belajar</h2>
     </x-slot>
 
     @php
@@ -8,7 +8,7 @@
     @endphp
 
     <div class="py-8">
-        <div class="max-w-5xl mx-auto sm:px-6 lg:px-8 space-y-6">
+        <div class="max-w-none mx-auto sm:px-6 lg:px-8 space-y-6">
 
             @include('lecturer.analysis._tabs')
             @include('lecturer._alerts')
@@ -47,7 +47,7 @@
                         <div class="bg-white shadow-sm rounded-lg p-6 border-t-4"
                             style="border-color: {{ $cluster['color'] }}">
                             <p class="text-xs font-semibold" style="color: {{ $cluster['color'] }}">
-                                Kelompok {{ $cluster['letter'] }} · {{ $cluster['size'] }} mahasiswa
+                                Kelompok {{ $cluster['letter'] }} Â· {{ $cluster['size'] }} mahasiswa
                             </p>
                             <h4 class="text-lg font-bold text-gray-800">{{ $cluster['title'] }}</h4>
                             <p class="text-sm text-gray-600 mt-1">{{ $cluster['advice'] }}</p>
@@ -76,7 +76,7 @@
                                     <li class="flex justify-between py-1.5">
                                         <span class="text-gray-800">{{ $m['name'] }}</span>
                                         <span class="text-gray-500">
-                                            nilai @score($m['average']) · {{ $m['active_days'] }} hari aktif
+                                            nilai @score($m['average']) Â· {{ $m['active_days'] }} hari aktif
                                         </span>
                                     </li>
                                 @endforeach
@@ -95,24 +95,38 @@
         </div>
     </div>
 
+
     @if ($data['enough'])
+        @php
+            $clusterChartDatasets = collect($data['clusters'])
+                ->map(function ($cluster) {
+                    return [
+                        'label' => 'Kelompok ' . $cluster['letter'] . ': ' . $cluster['title'],
+                        'backgroundColor' => $cluster['color'],
+                        'pointRadius' => 7,
+                        'data' => collect($cluster['members'])
+                            ->map(
+                                fn($member) => [
+                                    'x' => $member['average'],
+                                    'y' => $member['active_days'],
+                                    'name' => $member['name'],
+                                ],
+                            )
+                            ->values()
+                            ->all(),
+                    ];
+                })
+                ->values()
+                ->all();
+        @endphp
+
         <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+
         <script>
             new Chart(document.getElementById('clusterChart'), {
                 type: 'scatter',
                 data: {
-                    datasets: @json(collect($data['clusters'])->map(
-                                fn($c) => [
-                                    'label' => 'Kelompok ' . $c['letter'] . ': ' . $c['title'],
-                                    'backgroundColor' => $c['color'],
-                                    'pointRadius' => 7,
-                                    'data' => $c['members']->map(
-                                            fn($m) => [
-                                                'x' => $m['average'],
-                                                'y' => $m['active_days'],
-                                                'name' => $m['name'],
-                                            ])->values(),
-                                ])->values())
+                    datasets: @json($clusterChartDatasets)
                 },
                 options: {
                     responsive: true,
@@ -138,8 +152,10 @@
                         tooltip: {
                             callbacks: {
                                 label: function(ctx) {
-                                    return ctx.raw.name + ' (nilai ' + Number(ctx.raw.x).toLocaleString('id-ID') + ', ' + ctx.raw.y +
-                                    ' hari aktif)';
+                                    return ctx.raw.name +
+                                        ' (nilai ' +
+                                        Number(ctx.raw.x).toLocaleString('id-ID') +
+                                        ', ' + ctx.raw.y + ' hari aktif)';
                                 }
                             }
                         }
@@ -148,4 +164,6 @@
             });
         </script>
     @endif
+
 </x-app-layout>
+

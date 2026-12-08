@@ -101,23 +101,31 @@ Route::middleware(['auth', 'role:dosen'])
 
         // Topik dan materi
         Route::get('/mata-kuliah/{course}/topik', [LecturerTopicController::class, 'index'])->name('topics.index');
+        Route::get('/mata-kuliah/{course}/topik/buat', [LecturerTopicController::class, 'create'])->name('topics.create');
         Route::post('/mata-kuliah/{course}/topik', [LecturerTopicController::class, 'store'])->name('topics.store');
+        Route::get('/mata-kuliah/{course}/topik/{topic}', [LecturerTopicController::class, 'show'])->name('topics.show');
+        Route::get('/topik/{topic}/edit', [LecturerTopicController::class, 'edit'])->name('topics.edit');
         Route::put('/topik/{topic}', [LecturerTopicController::class, 'update'])->name('topics.update');
         Route::delete('/topik/{topic}', [LecturerTopicController::class, 'destroy'])->name('topics.destroy');
 
+        Route::get('/topik/{topic}/materi/buat', [LecturerMaterialController::class, 'create'])->name('materials.create');
         Route::post('/topik/{topic}/materi', [LecturerMaterialController::class, 'store'])->name('materials.store');
+        Route::get('/materi/{material}', [LecturerMaterialController::class, 'show'])->name('materials.show');
         Route::get('/materi/{material}/edit', [LecturerMaterialController::class, 'edit'])->name('materials.edit');
         Route::put('/materi/{material}', [LecturerMaterialController::class, 'update'])->name('materials.update');
         Route::delete('/materi/{material}', [LecturerMaterialController::class, 'destroy'])->name('materials.destroy');
 
         // Tugas
         Route::get('/mata-kuliah/{course}/tugas', [LecturerAssignmentController::class, 'index'])->name('assignments.index');
+        Route::get('/mata-kuliah/{course}/tugas/buat', [LecturerAssignmentController::class, 'create'])->name('assignments.create');
         Route::post('/mata-kuliah/{course}/tugas', [LecturerAssignmentController::class, 'store'])->name('assignments.store');
+        Route::get('/tugas/{assignment}/edit', [LecturerAssignmentController::class, 'edit'])->name('assignments.edit');
         Route::put('/tugas/{assignment}', [LecturerAssignmentController::class, 'update'])->name('assignments.update');
         Route::delete('/tugas/{assignment}', [LecturerAssignmentController::class, 'destroy'])->name('assignments.destroy');
 
         // Bank soal
         Route::get('/mata-kuliah/{course}/soal', [LecturerQuestionController::class, 'index'])->name('questions.index');
+        Route::get('/mata-kuliah/{course}/soal/buat', [LecturerQuestionController::class, 'create'])->name('questions.create');
         Route::post('/mata-kuliah/{course}/soal', [LecturerQuestionController::class, 'store'])->name('questions.store');
         Route::get('/soal/{question}/edit', [LecturerQuestionController::class, 'edit'])->name('questions.edit');
         Route::put('/soal/{question}', [LecturerQuestionController::class, 'update'])->name('questions.update');
@@ -125,6 +133,7 @@ Route::middleware(['auth', 'role:dosen'])
 
         // Mahasiswa terdaftar
         Route::get('/mata-kuliah/{course}/mahasiswa', [LecturerStudentController::class, 'index'])->name('students.index');
+        Route::get('/mata-kuliah/{course}/mahasiswa/buat', [LecturerStudentController::class, 'create'])->name('students.create');
         Route::post('/mata-kuliah/{course}/mahasiswa', [LecturerStudentController::class, 'store'])->name('students.store');
         Route::delete('/mata-kuliah/{course}/mahasiswa/{user}', [LecturerStudentController::class, 'destroy'])->name('students.destroy');
 

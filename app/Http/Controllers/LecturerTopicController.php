@@ -17,13 +17,17 @@ class LecturerTopicController extends Controller
 
         $topics = $course->topics()
             ->orderBy('order')
-            ->with('materials')
-            ->withCount('questions')
+            ->withCount(['materials', 'questions', 'quizAttempts'])
             ->get();
 
-        $types = LecturerMaterialController::TYPES;
+        return view('lecturer.topics.index', compact('course', 'topics'));
+    }
 
-        return view('lecturer.topics.index', compact('course', 'topics', 'types'));
+    public function create(Course $course)
+    {
+        $this->authorizeCourse($course);
+
+        return view('lecturer.topics.create', compact('course'));
     }
 
     public function store(Request $request, Course $course)
@@ -32,14 +36,47 @@ class LecturerTopicController extends Controller
 
         $data = $request->validate([
             'title' => 'required|string|max:150',
-        ]);
+            'order' => 'nullable|integer|min:1|max:99',
+        ], $this->validationMessages(), $this->validationAttributes());
 
         $course->topics()->create([
             'title' => $data['title'],
-            'order' => ($course->topics()->max('order') ?? 0) + 1,
+            'order' => $data['order'] ?? (($course->topics()->max('order') ?? 0) + 1),
         ]);
 
-        return back()->with('status', 'Topik ditambahkan.');
+        return redirect()
+            ->route('lecturer.topics.index', $course)
+            ->with('status', 'Topik berhasil ditambahkan.');
+    }
+
+    public function show(Course $course, Topic $topic)
+    {
+        $this->authorizeCourse($course);
+
+        abort_unless(
+            $topic->course_id === $course->id,
+            403,
+            'Topik ini bukan bagian dari mata kuliah tersebut.'
+        );
+
+        $topic->load([
+            'materials' => fn ($query) => $query->orderBy('id'),
+        ])->loadCount(['questions', 'quizAttempts']);
+
+        $types = LecturerMaterialController::TYPES;
+
+        return view('lecturer.topics.show', compact('course', 'topic', 'types'));
+    }
+
+    public function edit(Topic $topic)
+    {
+        $topic->load('course');
+        $this->authorizeCourse($topic->course_id);
+
+        return view('lecturer.topics.edit', [
+            'course' => $topic->course,
+            'topic' => $topic,
+        ]);
     }
 
     public function update(Request $request, Topic $topic)
@@ -49,16 +86,26 @@ class LecturerTopicController extends Controller
         $data = $request->validate([
             'title' => 'required|string|max:150',
             'order' => 'required|integer|min:1|max:99',
-        ]);
+        ], $this->validationMessages(), $this->validationAttributes());
 
         $topic->update($data);
 
-        return back()->with('status', 'Topik diperbarui.');
+        return redirect()
+            ->route('lecturer.topics.index', $topic->course_id)
+            ->with('status', 'Topik berhasil diperbarui.');
     }
 
     public function destroy(Topic $topic)
     {
         $this->authorizeCourse($topic->course_id);
+
+        $attempts = $topic->quizAttempts()->count();
+
+        if ($attempts > 0) {
+            return back()->withErrors([
+                'topic' => "Topik ini sudah dikerjakan {$attempts} kali oleh mahasiswa sehingga tidak bisa dihapus.",
+            ]);
+        }
 
         $topic->delete();
 

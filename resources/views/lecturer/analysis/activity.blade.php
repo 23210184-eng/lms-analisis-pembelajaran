@@ -1,6 +1,6 @@
-<x-app-layout>
+﻿<x-app-layout>
     <x-slot name="header">
-        <h2 class="font-semibold text-xl text-gray-800">Analisis Kelas · Keaktifan Mahasiswa</h2>
+        <h2 class="font-semibold text-xl text-gray-800">Analisis Kelas Â· Keaktifan Mahasiswa</h2>
     </x-slot>
 
     @php
@@ -10,7 +10,7 @@
     @endphp
 
     <div class="py-8">
-        <div class="max-w-5xl mx-auto sm:px-6 lg:px-8 space-y-6">
+        <div class="max-w-none mx-auto sm:px-6 lg:px-8 space-y-6">
 
             @include('lecturer.analysis._tabs')
             @include('lecturer._alerts')
@@ -101,3 +101,4 @@
         </div>
     </div>
 </x-app-layout>
+

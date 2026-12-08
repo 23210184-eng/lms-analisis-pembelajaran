@@ -7,24 +7,52 @@ use App\Models\Course;
 use App\Models\User;
 use App\Services\ClassAnalysisService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
 class LecturerStudentController extends Controller
 {
     use OwnsCourses;
 
-    public function index(Course $course, ClassAnalysisService $service)
+    public function index(Request $request, Course $course, ClassAnalysisService $service)
     {
         $this->authorizeCourse($course);
 
         $class = $service->forCourse($course);
+        $q = trim((string) $request->query('q', ''));
+        $students = $class['students'];
+
+        if ($q !== '') {
+            $needle = Str::lower($q);
+
+            $students = $students
+                ->filter(fn ($student) => Str::contains(Str::lower($student['name'] . ' ' . $student['email']), $needle))
+                ->values();
+        }
+
+        return view('lecturer.students.index', compact('course', 'class', 'students', 'q'));
+    }
+
+    public function create(Request $request, Course $course)
+    {
+        $this->authorizeCourse($course);
+
+        $q = trim((string) $request->query('q', ''));
+        $enrolledIds = $course->students()->pluck('users.id');
 
         $available = User::where('role', 'mahasiswa')
-            ->whereNotIn('id', $class['students']->pluck('id'))
+            ->whereNotIn('id', $enrolledIds)
+            ->when($q !== '', function ($query) use ($q) {
+                $query->where(function ($subquery) use ($q) {
+                    $subquery->where('name', 'like', "%{$q}%")
+                        ->orWhere('email', 'like', "%{$q}%");
+                });
+            })
             ->orderBy('name')
-            ->get(['id', 'name', 'email']);
+            ->paginate(15)
+            ->withQueryString();
 
-        return view('lecturer.students.index', compact('course', 'class', 'available'));
+        return view('lecturer.students.create', compact('course', 'available', 'q'));
     }
 
     public function store(Request $request, Course $course)
@@ -32,12 +60,19 @@ class LecturerStudentController extends Controller
         $this->authorizeCourse($course);
 
         $data = $request->validate([
-            'user_id' => ['required', 'integer', Rule::exists('users', 'id')->where('role', 'mahasiswa')],
-        ]);
+            'user_ids' => 'required|array|min:1',
+            'user_ids.*' => [
+                'integer',
+                'distinct',
+                Rule::exists('users', 'id')->where('role', 'mahasiswa'),
+            ],
+        ], $this->validationMessages(), $this->validationAttributes());
 
-        $course->students()->syncWithoutDetaching([$data['user_id']]);
+        $course->students()->syncWithoutDetaching($data['user_ids']);
 
-        return back()->with('status', 'Mahasiswa didaftarkan ke mata kuliah.');
+        return redirect()
+            ->route('lecturer.students.index', $course)
+            ->with('status', count($data['user_ids']) . ' mahasiswa berhasil didaftarkan ke mata kuliah.');
     }
 
     public function destroy(Course $course, User $user)

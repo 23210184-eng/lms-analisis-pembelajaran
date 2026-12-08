@@ -1,6 +1,6 @@
-<x-app-layout>
+﻿<x-app-layout>
     <x-slot name="header">
-        <h2 class="font-semibold text-xl text-gray-800">Analisis Kelas · Butir Soal</h2>
+        <h2 class="font-semibold text-xl text-gray-800">Analisis Kelas Â· Butir Soal</h2>
     </x-slot>
 
     @php
@@ -20,7 +20,7 @@
     @endphp
 
     <div class="py-8">
-        <div class="max-w-5xl mx-auto sm:px-6 lg:px-8 space-y-6">
+        <div class="max-w-none mx-auto sm:px-6 lg:px-8 space-y-6">
 
             @include('lecturer.analysis._tabs')
             @include('lecturer._alerts')
@@ -63,7 +63,7 @@
                         <div class="border-b last:border-0 py-3">
                             <div class="flex flex-wrap items-start justify-between gap-2">
                                 <p class="font-medium text-gray-800">
-                                    <span class="text-xs text-gray-400">{{ $f['topic'] }} · soal
+                                    <span class="text-xs text-gray-400">{{ $f['topic'] }} Â· soal
                                         {{ $f['number'] }}</span><br>
                                     {{ $f['question']->text }}
                                 </p>
@@ -86,7 +86,7 @@
 
                 @foreach ($data['items'] as $item)
                     <div class="bg-white shadow-sm rounded-lg p-5" x-data="{ open: false }">
-                        <p class="text-xs text-gray-400">{{ $item['topic'] }} · soal {{ $item['number'] }}</p>
+                        <p class="text-xs text-gray-400">{{ $item['topic'] }} Â· soal {{ $item['number'] }}</p>
                         <p class="font-semibold text-gray-800 mt-1">{{ $item['question']->text }}</p>
 
                         @if ($item['answered'] === 0)
@@ -129,7 +129,7 @@
                                         <div class="flex justify-between text-sm">
                                             <span
                                                 class="{{ $choice['correct'] ? 'text-green-700 font-semibold' : 'text-gray-600' }}">
-                                                {{ $choice['correct'] ? '✓' : '○' }} {{ $choice['text'] }}
+                                                {{ $choice['correct'] ? 'âœ“' : 'â—‹' }} {{ $choice['text'] }}
                                             </span>
                                             <span class="text-gray-500">{{ $choice['percent'] }}%</span>
                                         </div>
@@ -152,8 +152,8 @@
                             <p class="font-semibold mb-1">Tingkat kesulitan (p)</p>
                             <p class="text-gray-500 mb-2">Proporsi mahasiswa yang menjawab benar.</p>
                             <ul class="list-disc list-inside space-y-1">
-                                <li>p ≥ 70%: Mudah</li>
-                                <li>30% ≤ p &lt; 70%: Sedang</li>
+                                <li>p â‰¥ 70%: Mudah</li>
+                                <li>30% â‰¤ p &lt; 70%: Sedang</li>
                                 <li>p &lt; 30%: Sulit</li>
                             </ul>
                         </div>
@@ -162,8 +162,8 @@
                             <p class="text-gray-500 mb-2">Proporsi benar kelompok atas (27% nilai tertinggi) dikurangi
                                 kelompok bawah (27% terendah).</p>
                             <ul class="list-disc list-inside space-y-1">
-                                <li>D ≥ 0,40: Sangat baik · 0,30-0,39: Baik · 0,20-0,29: Cukup</li>
-                                <li>D &lt; 0,20: Kurang baik · D &lt; 0: Negatif (periksa kunci jawaban)</li>
+                                <li>D â‰¥ 0,40: Sangat baik Â· 0,30-0,39: Baik Â· 0,20-0,29: Cukup</li>
+                                <li>D &lt; 0,20: Kurang baik Â· D &lt; 0: Negatif (periksa kunci jawaban)</li>
                             </ul>
                         </div>
                     </div>
@@ -177,3 +177,4 @@
         </div>
     </div>
 </x-app-layout>
+

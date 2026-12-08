@@ -11,4 +11,5 @@ class Topic extends Model
     public function course() { return $this->belongsTo(Course::class); }
     public function materials() { return $this->hasMany(Material::class); }
     public function questions() { return $this->hasMany(Question::class); }
+    public function quizAttempts() { return $this->hasMany(QuizAttempt::class); }
 }

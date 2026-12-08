@@ -1,0 +1,1 @@
+@include('lecturer._tabs')

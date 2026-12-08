@@ -1,10 +1,10 @@
-<x-app-layout>
+﻿<x-app-layout>
     <x-slot name="header">
-        <h2 class="font-semibold text-xl text-gray-800">Analisis Kelas · Ringkasan Kelas</h2>
+        <h2 class="font-semibold text-xl text-gray-800">Analisis Kelas Â· Ringkasan Kelas</h2>
     </x-slot>
 
     <div class="py-8">
-        <div class="max-w-5xl mx-auto sm:px-6 lg:px-8 space-y-6">
+        <div class="max-w-none mx-auto sm:px-6 lg:px-8 space-y-6">
 
             @include('lecturer.analysis._tabs')
             @include('lecturer._alerts')
@@ -18,7 +18,7 @@
                     <div class="bg-white shadow-sm rounded-lg p-5">
                         <p class="text-sm text-gray-500">Rata-rata Kelas</p>
                         <p class="text-3xl font-bold text-indigo-600">@score($data['mean'])</p>
-                        <p class="text-xs text-gray-400 mt-1">median @score($data['median']) · simpangan baku
+                        <p class="text-xs text-gray-400 mt-1">median @score($data['median']) Â· simpangan baku
                             @score($data['std'])</p>
                     </div>
                     <div class="bg-white shadow-sm rounded-lg p-5">
@@ -34,7 +34,7 @@
                     <div class="bg-white shadow-sm rounded-lg p-5">
                         <p class="text-sm text-gray-500">Mahasiswa Lulus</p>
                         <p class="text-3xl font-bold text-gray-800">{{ $data['pass_rate'] }}%</p>
-                        <p class="text-xs text-gray-400 mt-1">rata-rata nilai ≥ {{ $data['pass_score'] }}</p>
+                        <p class="text-xs text-gray-400 mt-1">rata-rata nilai â‰¥ {{ $data['pass_score'] }}</p>
                     </div>
                 </div>
 
@@ -119,3 +119,4 @@
         </script>
     @endif
 </x-app-layout>
+

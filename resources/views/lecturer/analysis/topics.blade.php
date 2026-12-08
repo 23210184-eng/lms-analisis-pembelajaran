@@ -1,4 +1,4 @@
-@php
+﻿@php
     $topics = $data['topics'];
     $weakThreshold = (int) config('lms.weak_score', 60);
     $masteredThreshold = (int) config('lms.strong_score', 75);
@@ -18,11 +18,11 @@
 
 <x-app-layout>
     <x-slot name="header">
-        <h2 class="font-semibold text-xl text-gray-800">Analisis Kelas · Penguasaan Topik</h2>
+        <h2 class="font-semibold text-xl text-gray-800">Analisis Kelas Â· Penguasaan Topik</h2>
     </x-slot>
 
     <div class="py-8">
-        <div class="max-w-5xl mx-auto sm:px-6 lg:px-8 space-y-6">
+        <div class="max-w-none mx-auto sm:px-6 lg:px-8 space-y-6">
 
             @include('lecturer.analysis._tabs')
             @include('lecturer._alerts')
@@ -50,13 +50,13 @@
                     <h4 class="font-semibold text-gray-800 mb-4">Rata-rata Nilai Kelas per Topik</h4>
                     <div class="flex flex-wrap gap-4 text-xs mb-4">
                         <span class="text-green-600">
-                            ● Kuat ({{ $masteredThreshold }}–100)
+                            â— Kuat ({{ $masteredThreshold }}â€“100)
                         </span>
                         <span class="text-yellow-600">
-                            ● Cukup ({{ $weakThreshold }}–{{ $masteredThreshold - 1 }})
+                            â— Cukup ({{ $weakThreshold }}â€“{{ $masteredThreshold - 1 }})
                         </span>
                         <span class="text-red-600">
-                            ● Lemah (di bawah {{ $weakThreshold }})
+                            â— Lemah (di bawah {{ $weakThreshold }})
                         </span>
                     </div>
                     <div class="relative h-72"><canvas id="topicChart"></canvas></div>
@@ -123,7 +123,7 @@
                         </table>
                     </div>
                     <p class="mt-4 text-xs text-gray-400">
-                        Lulus: nilai rata-rata mahasiswa pada topik ≥ {{ $data['pass_score'] }}. Persentase dihitung
+                        Lulus: nilai rata-rata mahasiswa pada topik â‰¥ {{ $data['pass_score'] }}. Persentase dihitung
                         dari mahasiswa
                         yang sudah mengerjakan kuis topik tersebut.
                     </p>
@@ -169,3 +169,4 @@
         </script>
     @endif
 </x-app-layout>
+

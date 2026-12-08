@@ -1,93 +1,87 @@
 <x-app-layout>
-    <x-slot name="header">
-        <h2 class="font-semibold text-xl text-gray-800">{{ $course->name }}</h2>
-    </x-slot>
-
-    <div class="py-8">
-        <div class="max-w-5xl mx-auto sm:px-6 lg:px-8 space-y-6">
-
+    <div class="w-full px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+        <div>
             <p class="text-sm text-gray-500">
-                <a href="{{ route('lecturer.courses.index') }}" class="hover:underline">Kelola Mata Kuliah</a> /
+                <a href="{{ route('lecturer.courses.index') }}" class="text-indigo-600 hover:underline">Kelola Mata Kuliah</a>
+                <span class="mx-1">/</span>
                 {{ $course->name }}
             </p>
-
-            @include('lecturer.courses._tabs')
-            @include('lecturer._alerts')
-
-            {{-- Tambah tugas --}}
-            <form method="POST" action="{{ route('lecturer.assignments.store', $course) }}"
-                class="bg-white shadow-sm rounded-lg p-6 flex flex-wrap gap-3 items-end">
-                @csrf
-                <div class="flex-1 min-w-[220px]">
-                    <label class="block text-sm font-medium text-gray-700 mb-1">Judul tugas</label>
-                    <input type="text" name="title" required maxlength="150"
-                        class="w-full rounded-lg border-gray-300 text-sm">
-                </div>
+            <div class="mt-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                 <div>
-                    <label class="block text-sm font-medium text-gray-700 mb-1">Batas pengumpulan</label>
-                    <input type="datetime-local" name="due_date" required class="rounded-lg border-gray-300 text-sm">
+                    <h1 class="text-2xl font-bold text-gray-900">Tugas</h1>
+                    <p class="mt-1 text-sm text-gray-500">Atur batas waktu tugas untuk mahasiswa.</p>
                 </div>
-                <button class="px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm font-semibold hover:bg-indigo-700">
-                    Tambah Tugas
-                </button>
-            </form>
-
-            {{-- Daftar tugas --}}
-            @forelse ($assignments as $a)
-                <div class="bg-white shadow-sm rounded-lg p-5" x-data="{ editing: false }">
-
-                    <div x-show="!editing" class="flex flex-wrap items-center justify-between gap-2">
-                        <div>
-                            <p class="font-semibold text-gray-800">{{ $a->title }}</p>
-                            <p class="text-sm text-gray-500">
-                                {{ $a->due_date->translatedFormat('d M Y, H:i') }}
-                                @if ($a->due_date->isPast())
-                                    <span
-                                        class="ml-1 px-2 py-0.5 rounded-full bg-gray-100 text-gray-500 text-xs">Lewat</span>
-                                @else
-                                    <span class="ml-1 px-2 py-0.5 rounded-full bg-green-100 text-green-700 text-xs">Akan
-                                        datang</span>
-                                @endif
-                            </p>
-                        </div>
-                        <div class="flex gap-2 text-sm">
-                            <button type="button" @click="editing = true"
-                                class="px-3 py-1 rounded bg-gray-100 hover:bg-gray-200">Ubah</button>
-                            <form method="POST" action="{{ route('lecturer.assignments.destroy', $a) }}"
-                                onsubmit="return confirm('Hapus tugas ini?')">
-                                @csrf @method('DELETE')
-                                <button class="px-3 py-1 rounded bg-red-50 text-red-600 hover:bg-red-100">Hapus</button>
-                            </form>
-                        </div>
-                    </div>
-
-                    <form x-show="editing" style="display: none;" method="POST"
-                        action="{{ route('lecturer.assignments.update', $a) }}" class="flex flex-wrap gap-3 items-end">
-                        @csrf @method('PUT')
-                        <div class="flex-1 min-w-[200px]">
-                            <label class="block text-xs text-gray-500 mb-1">Judul tugas</label>
-                            <input type="text" name="title" value="{{ $a->title }}" required maxlength="150"
-                                class="w-full rounded-lg border-gray-300 text-sm">
-                        </div>
-                        <div>
-                            <label class="block text-xs text-gray-500 mb-1">Batas pengumpulan</label>
-                            <input type="datetime-local" name="due_date"
-                                value="{{ $a->due_date->format('Y-m-d\TH:i') }}" required
-                                class="rounded-lg border-gray-300 text-sm">
-                        </div>
-                        <button
-                            class="px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm font-semibold">Simpan</button>
-                        <button type="button" @click="editing = false"
-                            class="px-4 py-2 bg-gray-100 rounded-lg text-sm">Batal</button>
-                    </form>
-                </div>
-            @empty
-                <div class="bg-white shadow-sm rounded-lg p-6 text-gray-500">Belum ada tugas.</div>
-            @endforelse
-
-            <p class="text-xs text-gray-400">
-                Tugas yang belum lewat otomatis muncul di bagian "Deadline Terdekat" pada Beranda mahasiswa.
-            </p>
+                <a href="{{ route('lecturer.assignments.create', $course) }}"
+                    class="inline-flex items-center justify-center px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700">
+                    + Tambah Tugas
+                </a>
+            </div>
         </div>
+
+        @include('lecturer.courses._tabs')
+        @include('lecturer._alerts')
+
+        <div class="bg-white rounded-xl border border-gray-200 overflow-hidden">
+            @if ($assignments->isEmpty())
+                <div class="p-6 text-gray-500">Belum ada tugas untuk mata kuliah ini.</div>
+            @else
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm text-left">
+                        <thead class="bg-gray-50 text-gray-600">
+                            <tr>
+                                <th class="px-5 py-3 font-semibold w-16">No.</th>
+                                <th class="px-5 py-3 font-semibold">Judul Tugas</th>
+                                <th class="px-5 py-3 font-semibold">Batas Pengumpulan</th>
+                                <th class="px-5 py-3 font-semibold">Status</th>
+                                <th class="px-5 py-3 font-semibold text-right">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-gray-100">
+                            @foreach ($assignments as $index => $assignment)
+                                <tr class="hover:bg-gray-50">
+                                    <td class="px-5 py-4 text-gray-500">{{ $index + 1 }}</td>
+                                    <td class="px-5 py-4 font-medium text-gray-900">{{ $assignment->title }}</td>
+                                    <td class="px-5 py-4 text-gray-700">
+                                        {{ $assignment->due_date->translatedFormat('d M Y, H:i') }}
+                                    </td>
+                                    <td class="px-5 py-4">
+                                        @if ($assignment->due_date->isPast())
+                                            <span class="inline-flex rounded-full bg-gray-100 px-2.5 py-1 text-xs font-semibold text-gray-600">
+                                                Lewat
+                                            </span>
+                                        @else
+                                            <span class="inline-flex rounded-full bg-green-100 px-2.5 py-1 text-xs font-semibold text-green-700">
+                                                Akan datang
+                                            </span>
+                                        @endif
+                                    </td>
+                                    <td class="px-5 py-4">
+                                        <div class="flex flex-wrap items-center justify-end gap-2">
+                                            <a href="{{ route('lecturer.assignments.edit', $assignment) }}"
+                                                class="px-3 py-1.5 rounded-lg bg-gray-100 text-gray-700 text-xs font-semibold hover:bg-gray-200">
+                                                Ubah
+                                            </a>
+                                            <form method="POST" action="{{ route('lecturer.assignments.destroy', $assignment) }}"
+                                                onsubmit="return confirm('Hapus tugas ini?')">
+                                                @csrf
+                                                @method('DELETE')
+                                                <button type="submit"
+                                                    class="px-3 py-1.5 rounded-lg bg-red-50 text-red-600 text-xs font-semibold hover:bg-red-100">
+                                                    Hapus
+                                                </button>
+                                            </form>
+                                        </div>
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            @endif
+        </div>
+
+        <p class="text-xs text-gray-500">
+            Tugas yang belum lewat otomatis muncul di bagian Deadline Terdekat pada Beranda mahasiswa.
+        </p>
     </div>
 </x-app-layout>
